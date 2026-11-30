@@ -5,6 +5,8 @@
 
 import logging
 
+import buzzer
+import config
 import events
 from gui_parts import RED_TAG, SUB_TEXT_COLOR, Screen, make_label, make_tag
 
@@ -33,6 +35,9 @@ class ForcedOpenScreen(Screen):
         make_label(self.top_area, "解錠していないのにロックが開けられました。管理者に連絡してください。", 20,
                    True).pack(anchor="w", pady=(8, 0))
         make_label(self.content_area, "ロックを閉めると、ホームに戻ります。", color=SUB_TEXT_COLOR).pack(anchor="w")
+        # 追加機能: 閉まるまでブザーを鳴らし続ける
+        if config.USE_BUZZER:
+            buzzer.start_alarm(app)
         self.wait_for_close()
 
     def wait_for_close(self):
@@ -41,3 +46,7 @@ class ForcedOpenScreen(Screen):
             self.app.go_home()
             return
         self.run_later(500, self.wait_for_close)
+
+    def leave(self):
+        buzzer.stop_alarm(self.app)   # 鳴っていなければ何もしない
+        super().leave()

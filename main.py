@@ -2,12 +2,14 @@
 #   python main.py
 
 import logging
-import os
 from logging.handlers import RotatingFileHandler
 
+import admin_pin
 import admin_screen
 import backup
+import buzzer
 import config
+import error_test
 import events
 import export
 import pc_test
@@ -31,13 +33,6 @@ def setup_log():
     )
 
 
-def setup_japanese_input():
-    # 管理画面の氏名を USB キーボードで日本語入力できるようにする(手順は docs/日本語入力の設定.txt)
-    # tkinter は XIM というしくみで fcitx5 とつながる。XMODIFIERS がないとつながらないので、
-    # 自動起動などで設定されていないときはここで入れる(画面を作る前に入れる必要がある)
-    os.environ.setdefault("XMODIFIERS", f"@im={config.INPUT_METHOD}")
-
-
 def main():
     setup_log()
     logging.info("起動")
@@ -45,6 +40,7 @@ def main():
     database = Database(config.DB_PATH)
     database.create_tables()
     admin_screen.create_admin_table(database)
+    admin_pin.add_column(database)
     events.create_events_table(database)
     if config.USE_USER_INFO:
         user_info.add_columns(database)
@@ -63,9 +59,22 @@ def main():
         card_reader = pc_test.PcCardReader()
         lock = pc_test.PcLock()
 
-    setup_japanese_input()
-    app = App(database, card_reader, lock)
-    app.tk.call("tk", "useinputmethods", "1")   # 入力欄で日本語入力を使う
+    # 追加機能: エラーを試す(本物の手前に、試す用の入口をはさむ)
+    app_card_reader = card_reader
+    app_lock = lock
+    if config.USE_ERROR_TEST:
+        app_card_reader, app_lock = error_test.install(database, card_reader, lock)
+
+    app = App(database, app_card_reader, app_lock)
+
+    # 追加機能: ブザー
+    if config.USE_BUZZER:
+        if config.USE_HARDWARE:
+            app.buzzer = buzzer.GpioBuzzer(config.BUZZER_GPIO_PIN, config.BUZZER_HZ)
+        else:
+            app.buzzer = pc_test.PcBuzzer()
+        buzzer.start_overdue_beep(app)
+
     if not config.USE_HARDWARE:
         pc_test.TestWindow(app, card_reader, lock)
 
@@ -85,6 +94,8 @@ def main():
         app.mainloop()
     finally:
         lock.close()  # 終わるときは必ず GPIO を OFF にする
+        if app.buzzer is not None:
+            app.buzzer.close()
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 # PC で試すための代わりの機器(config.USE_HARDWARE = False のとき main.py が使う)
 #   PcCardReader : 社員証の代わり。テスト用ウィンドウのボタンで「かざした」ことにする
 #   PcLock       : 電磁ロックとスイッチの代わり。テスト用ウィンドウのボタンでロックを開け閉めする
-#   TestWindow   : 上の2つを操作する小さいウィンドウ(本体の画面とは別に出る)
+#   PcBuzzer     : ブザーの代わり。鳴っている間、テスト用ウィンドウに「♪ 鳴っている」と出す
+#   TestWindow   : 上のものを操作する小さいウィンドウ(本体の画面とは別に出る)
 
 import logging
 import threading
@@ -57,6 +58,20 @@ class PcLock:
         pass
 
 
+class PcBuzzer:
+    def __init__(self):
+        self.sounding = False
+
+    def on(self):
+        self.sounding = True
+
+    def off(self):
+        self.sounding = False
+
+    def close(self):
+        pass
+
+
 class TestWindow(customtkinter.CTkToplevel):
     # 本体の画面の右に出す、操作用の小さいウィンドウ
     def __init__(self, app, card_reader, lock):
@@ -99,6 +114,10 @@ class TestWindow(customtkinter.CTkToplevel):
         self.stuck_label.configure(wraplength=310)
         self.stuck_label.pack(anchor="w", padx=12)
         self.change_stuck()
+
+        # ---- ブザー ----
+        self.buzzer_label = make_label(self, "", 15, True)
+        self.buzzer_label.pack(anchor="w", padx=12, pady=(12, 0))
 
         self.update_panel()
 
@@ -151,7 +170,7 @@ class TestWindow(customtkinter.CTkToplevel):
             text = "OFF:「借りる」「返す」を押すとロックが開きます。"
         self.stuck_label.configure(text=text)
 
-    # ---- 0.3 秒ごとに表示を最新にする ----
+    # ---- 0.1 秒ごとに表示を最新にする ----
 
     def update_panel(self):
         if self.lock.locked:
@@ -161,9 +180,18 @@ class TestWindow(customtkinter.CTkToplevel):
         if self.state_label.cget("text") != text:
             self.state_label.configure(text=text)
 
+        if self.app.buzzer is None:
+            text = "ブザー:(なし)"
+        elif self.app.buzzer.sounding:
+            text = "ブザー:♪ 鳴っている"
+        else:
+            text = "ブザー:静か"
+        if self.buzzer_label.cget("text") != text:
+            self.buzzer_label.configure(text=text)
+
         users = [tuple(user) for user in self.app.database.list_users()]
         if users != self.shown_users:   # 登録・変更があったらボタンを作り直す
             self.shown_users = users
             self.show_cards()
 
-        self.after(300, self.update_panel)
+        self.after(100, self.update_panel)   # ピッ(0.12 秒)も見えるように、0.1 秒ごと

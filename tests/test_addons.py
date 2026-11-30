@@ -9,8 +9,11 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import admin_pin
 import admin_screen
+import buzzer
 import config
+import error_test
 import events
 import export
 import extend
@@ -33,6 +36,7 @@ class AddonTest(unittest.TestCase):
         self.database = Database(Path(self.folder) / "test.sqlite3")
         self.database.create_tables()
         admin_screen.create_admin_table(self.database)
+        admin_pin.add_column(self.database)
         events.create_events_table(self.database)
         user_info.add_columns(self.database)
         self.database.add_user("1000001", "管理 太郎", "AAAA")
@@ -343,6 +347,83 @@ class AddonTest(unittest.TestCase):
         self.assertEqual(self.database.current_rental()["name"], "森 航太郎")       # 記録はそのまま
         with self.assertRaises(RentalError):
             admin_screen.change_card(self.database, self.mori, "AAAA")                # ほかの人の社員証
+
+
+    # ---- 中間報告のあとに足したもの ----
+
+    def test_search_ignores_upper_and_lower_case(self):
+        self.database.add_user("1000003", "Yamada Taro", "CCCC")
+        self.borrow(self.database.find_user_by_card("CCCC"))
+        rentals = self.database.list_rentals()
+        self.assertEqual(len(admin_screen.search_rentals(rentals, "YAMADA", None, NOW)), 1)
+        self.assertEqual(len(admin_screen.search_rentals(rentals, "taro", None, NOW)), 1)
+
+    def test_describe_condition(self):
+        describe = admin_screen.describe_condition
+        self.assertIsNone(describe("", None))
+        self.assertEqual(describe("MORI", None), "名前・社員番号に「MORI」")
+        self.assertEqual(describe("", 1), "今日の貸出")
+        self.assertEqual(describe("MORI", 7), "名前・社員番号に「MORI」・7日以内の貸出")
+
+    def test_export_found_saves_only_found_rentals(self):
+        from openpyxl import load_workbook
+        self.borrow(self.mori, 30, now=NOW - timedelta(days=10))
+        self.give_back(self.admin, NOW - timedelta(days=10))
+        self.borrow(self.admin, 30, now=NOW)
+        found = admin_screen.search_rentals(self.database.list_rentals(), "森", None, NOW)
+        path = export.export_found(self.database, Path(self.folder) / "exports", found, "名前・社員番号に「森」")
+        book = load_workbook(path)
+        self.assertIn("絞り込み", path.name)
+        self.assertEqual(book.sheetnames, ["貸出一覧", "絞り込みの条件"])
+        self.assertEqual(book["貸出一覧"].max_row, 2)   # 見出し + 森さんの 1 件
+        self.assertEqual(book["絞り込みの条件"]["B2"].value, "名前・社員番号に「森」")
+
+        csv_path = export.export_to_csv(self.database, Path(self.folder) / "exports", found, "_絞り込み")
+        self.assertEqual(len(csv_path.read_text(encoding="utf-8-sig").splitlines()), 2)
+
+    def test_admin_pin(self):
+        self.assertFalse(admin_pin.has_pin(self.database, self.admin))
+        admin_pin.set_pin(self.database, self.admin, "1234")
+        self.assertTrue(admin_pin.has_pin(self.database, self.admin))
+        self.assertTrue(admin_pin.check_pin(self.database, self.admin, "1234"))
+        self.assertFalse(admin_pin.check_pin(self.database, self.admin, "4321"))
+        self.assertFalse(admin_pin.check_pin(self.database, self.mori, "1234"))   # 管理者でない人
+        row = self.database.select_one("SELECT pin_hash FROM admins WHERE user_id = ?", (self.admin["id"],))
+        self.assertNotIn("1234", row["pin_hash"])   # 番号そのものは入れていない
+        admin_pin.clear_pin(self.database, self.admin)
+        self.assertFalse(admin_pin.has_pin(self.database, self.admin))
+
+    def test_error_test_happens_once(self):
+        class FakeLock:
+            ready = True
+            opened = 0
+
+            def is_locked(self):
+                return True
+
+            def open(self):
+                self.opened += 1
+
+        real_lock = FakeLock()
+        reader, lock = error_test.install(self.database, None, real_lock)
+        error_test.waiting.add(error_test.DB)
+        with self.assertRaises(sqlite3.OperationalError):
+            self.borrow(self.mori)
+        self.assertIsNone(self.database.current_rental())   # 何も記録されていない
+        self.borrow(self.mori)                               # 2 回目はふつうに借りられる
+        self.assertEqual(self.database.current_rental()["name"], "森 航太郎")
+
+        error_test.waiting.add(error_test.LOCK_STUCK)
+        lock.open()
+        self.assertEqual(real_lock.opened, 0)   # パルスを出していない
+        lock.open()
+        self.assertEqual(real_lock.opened, 1)
+
+    def test_buzzer_overdue(self):
+        self.assertFalse(buzzer.is_overdue(self.database, NOW))
+        self.borrow(self.mori, 30)
+        self.assertFalse(buzzer.is_overdue(self.database, NOW + timedelta(minutes=29)))
+        self.assertTrue(buzzer.is_overdue(self.database, NOW + timedelta(minutes=31)))
 
 
 if __name__ == "__main__":

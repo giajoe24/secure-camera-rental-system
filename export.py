@@ -2,6 +2,7 @@
 #   Excel : シート「貸出一覧」と「操作の記録」(logs テーブルの中身そのまま)
 #   CSV   : 貸出一覧だけ(Excel がない PC でも開ける)
 # exports/rental_log.xlsx は、貸出・返却が終わるたびに自動で作り直す(update_excel)
+# 履歴の画面で絞り込んでいるときは、当てはまる貸出だけを保存する(export_found)
 
 import csv
 import logging
@@ -88,14 +89,7 @@ def add_sheet(book, title, headers, widths, rows):
     return sheet
 
 
-def export_to_excel(database, output_dir, file_name=None):
-    # file_name を指定しなければ、日時入りの名前で保存する
-    now = datetime.now()
-    rentals = database.list_rentals()
-
-    book = Workbook()
-    book.remove(book.active)   # 最初からある空のシートは使わない
-
+def add_rentals_sheet(book, rentals, now):
     widths = list(RENTAL_WIDTHS)
     if config.USE_OVERDUE_RECORD:
         widths.append(10)
@@ -107,6 +101,26 @@ def export_to_excel(database, output_dir, file_name=None):
         if is_late(rental, now):
             for cell in sheet[i + 2]:
                 cell.fill = LATE_FILL
+
+
+def save_book(book, output_dir, file_name):
+    output_dir.mkdir(exist_ok=True)
+    path = output_dir / file_name
+
+    # いったん別の名前で保存してから置き換える(途中で止まっても、壊れたファイルが残らないように)
+    temp_path = path.with_suffix(".tmp")
+    book.save(temp_path)
+    os.replace(temp_path, path)
+    return path
+
+
+def export_to_excel(database, output_dir, file_name=None):
+    # file_name を指定しなければ、日時入りの名前で保存する
+    now = datetime.now()
+
+    book = Workbook()
+    book.remove(book.active)   # 最初からある空のシートは使わない
+    add_rentals_sheet(book, database.list_rentals(), now)
 
     log_rows = []
     for log in database.list_logs():
@@ -126,14 +140,21 @@ def export_to_excel(database, output_dir, file_name=None):
 
     if file_name is None:
         file_name = now.strftime("rental_log_%Y%m%d_%H%M%S.xlsx")
-    output_dir.mkdir(exist_ok=True)
-    path = output_dir / file_name
+    return save_book(book, output_dir, file_name)
 
-    # いったん別の名前で保存してから置き換える(途中で止まっても、壊れたファイルが残らないように)
-    temp_path = path.with_suffix(".tmp")
-    book.save(temp_path)
-    os.replace(temp_path, path)
-    return path
+
+def export_found(database, output_dir, rentals, condition):
+    # 絞り込んだ貸出だけを保存する。シート「絞り込みの条件」に、何で絞り込んだかを残す
+    now = datetime.now()
+    book = Workbook()
+    book.remove(book.active)
+    add_rentals_sheet(book, rentals, now)
+    add_sheet(book, "絞り込みの条件", ["項目", "内容"], [14, 50], [
+        ["条件", condition],
+        ["件数", len(rentals)],
+        ["保存した日時", now],
+    ])
+    return save_book(book, output_dir, now.strftime("rental_log_%Y%m%d_%H%M%S_絞り込み.xlsx"))
 
 
 def update_excel(database):
@@ -177,14 +198,17 @@ def add_users_sheet(book, database):
     add_sheet(book, "利用者", headers, widths, rows)
 
 
-def export_to_csv(database, output_dir):
+def export_to_csv(database, output_dir, rentals=None, name_end=""):
+    # rentals を渡したらそれだけ、渡さなければ全部の貸出を保存する
+    if rentals is None:
+        rentals = database.list_rentals()
     output_dir.mkdir(exist_ok=True)
-    path = output_dir / datetime.now().strftime("rental_log_%Y%m%d_%H%M%S.csv")
+    path = output_dir / datetime.now().strftime(f"rental_log_%Y%m%d_%H%M%S{name_end}.csv")
 
     # utf-8-sig にすると Excel で開いても文字化けしない
     with open(path, "w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(rental_headers())
-        for rental in database.list_rentals():
+        for rental in rentals:
             writer.writerow(rental_row(rental, for_excel=False))
     return path

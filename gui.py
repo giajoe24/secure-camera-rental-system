@@ -32,6 +32,7 @@ class App(customtkinter.CTk):
         self.database = database
         self.card_reader = card_reader
         self.lock = lock
+        self.buzzer = None   # 追加機能: ブザー(main.py が入れる)
         self.screen = None
         self.last_touch_time = time.monotonic()
 
@@ -50,7 +51,9 @@ class App(customtkinter.CTk):
 
         self.bind("<Escape>", self.exit_fullscreen)       # 保守用
         self.protocol("WM_DELETE_WINDOW", self.close)      # × で閉じたとき
-        self.bind_all("<ButtonPress>", self.record_touch, add="+")
+        # 触った・なぞった・キーを押したら「操作中」にする(しばらく何もなければホームに戻すため)
+        for event_name in ["<ButtonPress>", "<B1-Motion>", "<KeyPress>", "<MouseWheel>", "<Button-4>", "<Button-5>"]:
+            self.bind_all(event_name, self.record_touch, add="+")
 
         # 上の帯(赤は細い線だけにして、目に強すぎないようにする)
         make_line(self, 4, BRAND_RED).pack(fill="x")
@@ -87,7 +90,8 @@ class App(customtkinter.CTk):
             forced_open.check(self)
 
         # しばらく触られていなければホームに戻す
-        if self.screen.idle_timeout and time.monotonic() - self.last_touch_time > config.IDLE_SECONDS:
+        idle_seconds = self.screen.idle_seconds or config.IDLE_SECONDS
+        if self.screen.idle_timeout and time.monotonic() - self.last_touch_time > idle_seconds:
             log.info("操作がないのでホームに戻ります")
             self.go_home()
 

@@ -1,7 +1,9 @@
 # 管理画面
-# ホームの「管理者」→ 管理者の社員証 → メニュー(利用者の登録 / 利用者の一覧 / 貸出の履歴)
+# ホームの「管理者」→ 管理者の社員証 → 暗証番号(admin_pin.py)→ メニュー(利用者の登録 / 利用者の一覧 / 貸出の履歴)
 #   利用者の一覧: 管理者にする・やめる、登録を消す
-#   貸出の履歴  : 最近の記録を見る、CSV と Excel に保存する
+#   貸出の履歴  : 最近の記録を見る・絞り込む、CSV と Excel に保存する
+# 入力は画面のキーボード(keyboard.py)。USB キーボードはいらない。
+# 管理画面は入力に時間がかかるので、ホームに戻るまでの時間を長くしている(ADMIN_IDLE_SECONDS)
 # 記録を見られるのは管理者だけ。管理者は admins テーブルに入れる。
 # 管理者がまだ1人もいないときは、「管理者」から最初の管理者を登録する(初期設定)
 
@@ -10,21 +12,29 @@ from datetime import datetime, timedelta
 
 import customtkinter
 
+import admin_pin
 import config
+import error_test
 import events
 import export
 import overdue_record
 import user_info
-from db import RentalError, check_employee_number, normalize_card_id, parse_time
-from gui_parts import (BLUE, BLUE_TAG, BORDER_COLOR, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR,
-                       TEXT_COLOR, WHITE, YELLOW_TAG, Screen, disable_button, format_date_time, make_font, make_label,
-                       make_line, make_sub_button, make_tag, show_as_selected)
+from db import EMPLOYEE_NUMBER_DIGITS, RentalError, check_employee_number, normalize_card_id, parse_time
+from gui_parts import (BLUE, BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, YELLOW_TAG,
+                       Screen, disable_button, enable_drag_scroll, format_date_time, make_font, make_label, make_line,
+                       make_sub_button, make_tag, show_as_selected)
+from keyboard import TextField
 
 log = logging.getLogger(__name__)
 
-ADMIN_STEPS = ["管理者の社員証", "管理メニュー"]
+if config.USE_ADMIN_PIN:
+    ADMIN_STEPS = ["管理者の社員証", "暗証番号", "管理メニュー"]
+    FIRST_ADMIN_STEPS = ["管理者の社員証", "社員番号・氏名", "暗証番号", "完了"]
+else:
+    ADMIN_STEPS = ["管理者の社員証", "管理メニュー"]
+    FIRST_ADMIN_STEPS = ["管理者の社員証", "社員番号・氏名", "完了"]
+MENU_STEP = len(ADMIN_STEPS) - 1   # 管理画面の中では、手順の最後(管理メニュー)を光らせる
 REGISTER_STEPS = ["新しい社員証", "社員番号・氏名", "完了"]
-FIRST_ADMIN_STEPS = ["管理者の社員証", "社員番号・氏名", "完了"]
 
 
 # ---- DB ----
@@ -55,7 +65,7 @@ def delete_user(database, user):
 
     rental = database.current_rental()
     if rental is not None and rental["user_id"] == user["id"]:
-        raise RentalError("消せません", "この人はいまカメラを借りています。返却してから消してください。")
+        raise RentalError("消せません", f"この人はいま{config.ITEM_NAME}を借りています。返却してから消してください。")
 
     if database.select_one("SELECT 1 FROM logs WHERE user_id = ?", (user["id"],)) is None:
         database.execute("DELETE FROM users WHERE id = ?", (user["id"],))
@@ -82,8 +92,21 @@ def admin_card_read(app, card_id):
     if user is None or not is_admin(app.database, user):
         log.info("管理者ではない社員証: %s", card_id)
         raise RentalError("管理者の社員証ではありません", "管理画面は管理者だけが使えます。")
-    log.info("管理画面を開いた: %s", user["employee_number"])
+    log.info("管理者の社員証: %s", user["employee_number"])
+    go_to_menu_after_pin(app, user, ADMIN_STEPS, 1)
+
+
+def open_menu(app):
+    log.info("管理画面を開いた")
     app.show(AdminMenuScreen)
+
+
+def go_to_menu_after_pin(app, user, steps, step_index):
+    # 追加機能: 暗証番号を入れて(まだなら決めて)からメニューへ
+    if config.USE_ADMIN_PIN:
+        app.show(admin_pin.PinScreen, user=user, on_ok=open_menu, steps=steps, step_index=step_index)
+    else:
+        open_menu(app)
 
 
 def first_admin_card_read(app, card_id):
@@ -96,7 +119,7 @@ def first_admin_card_read(app, card_id):
         # もう利用者として登録されている人なら、そのまま管理者にする
         set_admin(app.database, user, True)
         log.info("最初の管理者を登録: %s", user["employee_number"])
-        app.show(AdminMenuScreen)
+        go_to_menu_after_pin(app, user, FIRST_ADMIN_STEPS, 2)
     else:
         app.show(RegisterScreen, card_id=normalize_card_id(card_id), first_admin=True)
 
@@ -106,6 +129,11 @@ def new_card_read(app, card_id):
     if app.database.find_user_by_card(card_id) is not None:
         raise RentalError("登録済みの社員証です", "この社員証はもう登録されています。")
     app.show(RegisterScreen, card_id=normalize_card_id(card_id))
+
+
+class AdminScreen(Screen):
+    # 管理画面の土台。入力に時間がかかるので、ホームに戻るまでを長くする
+    idle_seconds = config.ADMIN_IDLE_SECONDS
 
 
 def back_to_menu(app):
@@ -119,16 +147,20 @@ def scan_new_card(app):
 
 # ---- 画面 ----
 
-class AdminMenuScreen(Screen):
+class AdminMenuScreen(AdminScreen):
     def __init__(self, app):
         super().__init__(app)
-        self.show_steps(ADMIN_STEPS, 1)
+        self.show_steps(ADMIN_STEPS, MENU_STEP)
         self.show_title("管理メニュー", "使い終わったら「管理を終わる」を押してください。")
         self.add_left_button("管理を終わる", app.go_home)
 
+        # アプリの終了(保守用)。指が当たっただけで終わらないよう 2 回押し。右下だが青にはしない
+        self.quit_button = make_sub_button(self.footer, "アプリを終了", self.press_quit, width=200)
+        self.quit_button.pack(side="right", padx=24)
+
         buttons = customtkinter.CTkFrame(self.content_area, fg_color="transparent")
         buttons.pack(fill="both", expand=True)
-        buttons.grid_columnconfigure((0, 1), weight=1, uniform="a")
+        buttons.grid_columnconfigure((0, 1, 2), weight=1, uniform="a")
         buttons.grid_rowconfigure((0, 1), weight=1, uniform="b")
 
         menu = [
@@ -138,15 +170,24 @@ class AdminMenuScreen(Screen):
         ]
         if config.USE_EVENTS:
             menu.append(("できごとの記録", lambda: app.show(EventsScreen)))
+        if config.USE_ERROR_TEST:
+            menu.append(("エラーを試す", lambda: app.show(error_test.ErrorTestScreen, back=back_to_menu)))
         for i, (text, command) in enumerate(menu):
             button = make_sub_button(buttons, text, command)
             button.configure(font=make_font(21, True))
-            button.grid(row=i // 2, column=i % 2, sticky="nsew", padx=6, pady=6)
+            button.grid(row=i // 3, column=i % 3, sticky="nsew", padx=6, pady=6)
+
+    def press_quit(self):
+        if self.quit_button.cget("text") == "アプリを終了":
+            self.quit_button.configure(text="本当に終了", text_color=ERROR_TEXT_COLOR, border_color=ERROR_TEXT_COLOR)
+            return
+        log.info("管理画面からアプリを終了します")
+        self.app.close()
 
 
-class RegisterScreen(Screen):
+class RegisterScreen(AdminScreen):
     # first_admin=True: 初期設定(最初の管理者を登録する)
-    # 社員番号と氏名は USB キーボードで入れる(氏名は日本語入力。docs/日本語入力の設定.txt)
+    # 社員番号・氏名・部署は画面のキーボードで入れる(氏名はローマ字。keyboard.py)
     # 社員番号は 7 桁の数字だけ(db.py の check_employee_number)
     def __init__(self, app, card_id, first_admin=False):
         super().__init__(app)
@@ -176,18 +217,19 @@ class RegisterScreen(Screen):
         form.grid_columnconfigure((1, 3), weight=1, uniform="entry")
 
         make_label(form, "社員番号", color=SUB_TEXT_COLOR).grid(row=0, column=0, sticky="w", pady=6)
-        self.number_entry = self.make_entry(form, "7 桁の数字(例: 1234567)")
+        self.number_entry = TextField(form, self, "社員番号(7 桁)", "7 桁の数字(例: 1234567)", mode="number",
+                                      max_length=EMPLOYEE_NUMBER_DIGITS)
         self.number_entry.grid(row=0, column=1, sticky="ew", pady=6)
 
         # 追加機能: 部署(社員番号の右に置いて、画面の高さを増やさない)
         self.department_entry = None
         if config.USE_USER_INFO:
             make_label(form, "部署", color=SUB_TEXT_COLOR).grid(row=0, column=2, sticky="w", padx=(16, 8), pady=6)
-            self.department_entry = self.make_entry(form, "例: 総務部(なくてもよい)")
+            self.department_entry = TextField(form, self, "部署", "例: SOUMU(なくてもよい)")
             self.department_entry.grid(row=0, column=3, sticky="ew", pady=6)
 
         make_label(form, "氏名", color=SUB_TEXT_COLOR).grid(row=1, column=0, sticky="w", pady=6)
-        self.name_entry = self.make_entry(form, "例: 山田 太郎(「半角/全角」キーで日本語)")
+        self.name_entry = TextField(form, self, "氏名(ローマ字)", "例: YAMADA TARO")
         self.name_entry.grid(row=1, column=1, columnspan=3, sticky="ew", pady=6)
 
         # 管理者にするか(初期設定のときは必ず管理者なので出さない)
@@ -196,15 +238,6 @@ class RegisterScreen(Screen):
                                                         checkbox_width=32, checkbox_height=32)
         if not first_admin:
             self.admin_checkbox.grid(row=2, column=1, columnspan=3, sticky="w", pady=6)
-
-        self.number_entry.focus_set()
-
-    def make_entry(self, parent, example):
-        entry = customtkinter.CTkEntry(parent, height=52, font=make_font(20), placeholder_text=example,
-                                       fg_color=WHITE, text_color=TEXT_COLOR, border_width=2,
-                                       border_color=BORDER_COLOR, corner_radius=8)
-        entry.bind("<KeyPress>", self.app.record_touch, add="+")  # 入力中は「操作中」にする
-        return entry
 
     def show_error_text(self, text):
         self.note_label.configure(text=text, text_color=ERROR_TEXT_COLOR, font=make_font(17, True))
@@ -234,18 +267,18 @@ class RegisterScreen(Screen):
             log.info("管理者にした: %s", number)
 
         if self.first_admin:
-            self.app.show(AdminMenuScreen)
+            go_to_menu_after_pin(self.app, new_user, FIRST_ADMIN_STEPS, 2)
         else:
             self.app.show(RegisterDoneScreen, name=name)
 
 
-class RegisterDoneScreen(Screen):
+class RegisterDoneScreen(AdminScreen):
     def __init__(self, app, name):
         super().__init__(app)
         self.show_steps(REGISTER_STEPS, 2)
         make_tag(self.top_area, "  登録しました  ", GREEN_TAG).pack(anchor="w", pady=(0, 10))
         make_label(self.top_area, f"{name} さんを登録しました。", 26, True).pack(anchor="w")
-        make_label(self.top_area, "この社員証でカメラを借りられます。", 20).pack(anchor="w", pady=(6, 0))
+        make_label(self.top_area, f"この社員証で{config.ITEM_NAME}を借りられます。", 20).pack(anchor="w", pady=(6, 0))
         self.add_left_button("◀ メニュー", lambda: back_to_menu(app))
         self.add_right_button("続けて登録", lambda: scan_new_card(app))
 
@@ -283,11 +316,11 @@ def show_empty(table, text, columns):
     make_label(table, text, color=SUB_TEXT_COLOR).grid(row=2, column=0, columnspan=columns, sticky="w", padx=6, pady=16)
 
 
-class UserListScreen(Screen):
+class UserListScreen(AdminScreen):
     # 利用者の一覧。直したいときは「編集」から(管理者・停止・削除も編集画面でする)
     def __init__(self, app):
         super().__init__(app)
-        self.show_steps(ADMIN_STEPS, 1)
+        self.show_steps(ADMIN_STEPS, MENU_STEP)
 
         users = []
         for user in app.database.list_users():
@@ -315,6 +348,7 @@ class UserListScreen(Screen):
 
         if not users:
             show_empty(table, "まだ誰も登録されていません。", 4)
+        enable_drag_scroll(table)
 
 
 def update_user(database, user, employee_number, name):
@@ -337,7 +371,7 @@ def change_card(database, user, card_id):
     database.execute("UPDATE users SET card_id = ? WHERE id = ?", (card_id, user["id"]))
 
 
-class EditUserScreen(Screen):
+class EditUserScreen(AdminScreen):
     # 1 人分の情報を直す画面
     #   上:社員番号・部署・氏名 →「保存する」
     #   下:社員証を変える / 管理者にする・やめる / 停止・再開 / 消す
@@ -345,7 +379,7 @@ class EditUserScreen(Screen):
         super().__init__(app)
         self.user = app.database.select_one("SELECT * FROM users WHERE id = ?", (user_id,))
         self.admin = is_admin(app.database, self.user)
-        self.show_steps(ADMIN_STEPS, 1)
+        self.show_steps(ADMIN_STEPS, MENU_STEP)
 
         make_label(self.top_area, f"{self.user['name']} さんの情報", 24, True).pack(anchor="w")
         if message is None:
@@ -363,17 +397,18 @@ class EditUserScreen(Screen):
         form.grid_columnconfigure((1, 3), weight=1, uniform="entry")
 
         make_label(form, "社員番号", color=SUB_TEXT_COLOR).grid(row=0, column=0, sticky="w", pady=6)
-        self.number_entry = self.make_filled_entry(form, self.user["employee_number"])
+        self.number_entry = TextField(form, self, "社員番号(7 桁)", "7 桁の数字", self.user["employee_number"],
+                                      mode="number", max_length=EMPLOYEE_NUMBER_DIGITS)
         self.number_entry.grid(row=0, column=1, sticky="ew", pady=6)
 
         self.department_entry = None
         if config.USE_USER_INFO:
             make_label(form, "部署", color=SUB_TEXT_COLOR).grid(row=0, column=2, sticky="w", padx=(16, 8), pady=6)
-            self.department_entry = self.make_filled_entry(form, user_info.department_of(self.user))
+            self.department_entry = TextField(form, self, "部署", "なくてもよい", user_info.department_of(self.user))
             self.department_entry.grid(row=0, column=3, sticky="ew", pady=6)
 
         make_label(form, "氏名", color=SUB_TEXT_COLOR).grid(row=1, column=0, sticky="w", pady=6)
-        self.name_entry = self.make_filled_entry(form, self.user["name"])
+        self.name_entry = TextField(form, self, "氏名(ローマ字)", "例: YAMADA TARO", self.user["name"])
         self.name_entry.grid(row=1, column=1, columnspan=3, sticky="ew", pady=6)
 
         # ---- そのほかの操作 ----
@@ -392,13 +427,8 @@ class EditUserScreen(Screen):
                 self.add_action(actions, "利用再開", self.press_active)
         if not self.admin:   # 管理者は消せない
             self.delete_button = self.add_action(actions, "消す", self.press_delete)
-
-    def make_filled_entry(self, parent, value):
-        entry = customtkinter.CTkEntry(parent, height=52, font=make_font(20), fg_color=WHITE, text_color=TEXT_COLOR,
-                                       border_width=2, border_color=BORDER_COLOR, corner_radius=8)
-        entry.insert(0, value)
-        entry.bind("<KeyPress>", self.app.record_touch, add="+")
-        return entry
+        if self.admin and config.USE_ADMIN_PIN:
+            self.add_action(actions, "暗証番号を消す", self.press_clear_pin)
 
     def add_action(self, parent, text, command):
         button = make_sub_button(parent, text, command, width=160, height=52)
@@ -469,6 +499,12 @@ class EditUserScreen(Screen):
         else:
             self.again("利用停止にしました。この社員証では借りる・返す・延長ができません。")
 
+    def press_clear_pin(self):
+        # 暗証番号を忘れたとき。次にこの人が管理画面に入るときに、決め直してもらう
+        admin_pin.clear_pin(self.app.database, self.user)
+        log.info("暗証番号を消した: %s", self.user["employee_number"])
+        self.again("暗証番号を消しました。次に管理画面に入るときに決め直します。")
+
     def press_delete(self):
         # 1回目は「本当に消す」に変えるだけ。2回目で消す(指が当たっただけで消えないように)
         if self.delete_button.cget("text") == "消す":
@@ -488,7 +524,9 @@ PERIODS = [("今日", 1), ("7日", 7), ("30日", 30), ("全部", None)]   # (ボ
 
 def search_rentals(rentals, word, days, now):
     # word: 名前か社員番号の一部(借りた人・返した人のどちらかに入っていればよい)。空なら絞らない
+    #       大文字・小文字はちがっても見つける(ローマ字の氏名のため)
     # days: 貸出日時が今から何日以内か。None なら絞らない
+    word = word.lower()
     found = []
     for rental in rentals:
         if days is not None:
@@ -498,39 +536,62 @@ def search_rentals(rentals, word, days, now):
         if word != "":
             names = [rental["borrower_name"], rental["borrower_number"],
                      rental["returner_name"] or "", rental["returner_number"] or ""]
-            if not any(word in name for name in names):
+            if not any(word in name.lower() for name in names):
                 continue
         found.append(rental)
     return found
 
 
-class HistoryScreen(Screen):
+def describe_condition(word, days):
+    # 今の絞り込みを文にする。絞っていなければ None
+    parts = []
+    if word != "":
+        parts.append(f"名前・社員番号に「{word}」")
+    for text, d in PERIODS:
+        if d is not None and d == days:
+            if d == 1:
+                parts.append("今日の貸出")
+            else:
+                parts.append(f"{text}以内の貸出")
+    if not parts:
+        return None
+    return "・".join(parts)
+
+
+class HistoryScreen(AdminScreen):
+    # 上:探す欄と期間のボタン、「条件を消す」
+    # その下:今の条件と件数(何で絞り込んでいるか、いつも見えるように)
+    # 下:表。「保存」は、絞り込んでいるときは絞り込んだ分だけ保存する
     def __init__(self, app):
         super().__init__(app)
-        self.show_steps(ADMIN_STEPS, 1)
+        self.show_steps(ADMIN_STEPS, MENU_STEP)
         self.show_title("貸出の履歴")
         self.add_left_button("◀ メニュー", lambda: back_to_menu(app))
-        self.save_button = self.add_right_button("ファイルに保存", self.save_files)
+        self.save_button = self.add_right_button("保存", self.save_files)
+        self.save_button.configure(width=240)
+        self.found = []
 
         self.days = None   # 選んでいる期間(None = 全部)
 
-        # 検索の行:名前・社員番号(キーボード)と、期間のボタン(タッチ)
         search_row = customtkinter.CTkFrame(self.content_area, fg_color="transparent")
-        search_row.pack(fill="x", pady=(0, 8))
-        self.word_entry = customtkinter.CTkEntry(search_row, width=200, height=48, font=make_font(17),
-                                                 placeholder_text="名前・社員番号", fg_color=WHITE,
-                                                 text_color=TEXT_COLOR, border_width=2, border_color=BORDER_COLOR)
-        self.word_entry.pack(side="left")
-        self.word_entry.bind("<Return>", lambda event: self.show_rentals())   # Enter でも検索
-        self.word_entry.bind("<KeyPress>", self.app.record_touch, add="+")
-        make_sub_button(search_row, "検索", self.show_rentals, width=80, height=48).pack(side="left", padx=(6, 16))
+        search_row.pack(fill="x")
+        self.word_field = TextField(search_row, self, "名前・社員番号で探す", "名前・社員番号で探す",
+                                    on_done=self.show_rentals, width=230, height=48)
+        self.word_field.configure(font=make_font(17))
+        self.word_field.pack(side="left")
 
+        make_label(search_row, "期間", 16, color=SUB_TEXT_COLOR).pack(side="left", padx=(14, 4))
         self.period_buttons = {}
         for text, days in PERIODS:
-            button = make_sub_button(search_row, text, lambda d=days: self.choose_period(d), width=70, height=48)
+            button = make_sub_button(search_row, text, lambda d=days: self.choose_period(d), width=66, height=48)
             button.configure(font=make_font(17))
             button.pack(side="left", padx=3)
             self.period_buttons[days] = button
+
+        make_sub_button(search_row, "条件を消す", self.clear_condition, width=120, height=48).pack(side="right")
+
+        self.condition_label = make_label(self.content_area, "", 16, True)
+        self.condition_label.pack(anchor="w", pady=(6, 4))
 
         self.table_area = customtkinter.CTkFrame(self.content_area, fg_color="transparent")
         self.table_area.pack(fill="both", expand=True)
@@ -543,10 +604,29 @@ class HistoryScreen(Screen):
             button.configure(font=make_font(17, d == days))
         self.show_rentals()
 
+    def clear_condition(self):
+        self.word_field.set("")
+        self.choose_period(None)
+
     def show_rentals(self):
         # 表を作り直す(画面全体は作り直さない)
         for widget in self.table_area.winfo_children():
             widget.destroy()
+
+        word = self.word_field.get()
+        self.found = search_rentals(self.app.database.list_rentals(), word, self.days, datetime.now())
+
+        condition = describe_condition(word, self.days)
+        if condition is None:
+            self.condition_label.configure(text=f"絞り込みなし:全部で {len(self.found)} 件", text_color=TEXT_COLOR)
+            self.save_button.configure(text="全部を保存")
+        else:
+            self.condition_label.configure(text=f"絞り込み中:{condition} → {len(self.found)} 件", text_color=BLUE)
+            self.save_button.configure(text=f"この {len(self.found)} 件を保存")
+        if self.found:
+            self.save_button.configure(state="normal", fg_color=BLUE)
+        else:
+            disable_button(self.save_button)
 
         headers = ["貸出日時", "借りた人", "返した人", "返却日時"]
         widths = [130, 0, 0, 130]
@@ -555,9 +635,9 @@ class HistoryScreen(Screen):
             widths.append(80)
         table = make_table(self.table_area, headers, widths)
 
-        word = self.word_entry.get().strip()
-        found = search_rentals(self.app.database.list_rentals(), word, self.days, datetime.now())
-        for i, rental in enumerate(found[:30]):
+        # 画面には新しい順に 30 件まで出す(list_rentals は古い順なので逆にする)
+        newest_first = list(reversed(self.found))
+        for i, rental in enumerate(newest_first[:30]):
             if rental["returned_at"] is None:
                 returner = "—"
                 returned = make_tag(table, "  貸出中  ", BLUE_TAG)
@@ -574,33 +654,38 @@ class HistoryScreen(Screen):
                     row.append("")
             add_table_row(table, i, row)
 
-        if not found:
+        if not self.found:
             show_empty(table, "当てはまる記録はありません。", len(headers))
-        elif len(found) > 30:
-            show_more = make_label(table, f"ほかに {len(found) - 30} 件あります(全部見るときは「ファイルに保存」)",
+        elif len(self.found) > 30:
+            show_more = make_label(table, f"ほかに {len(self.found) - 30} 件あります(全部見るときは保存してください)",
                                    16, color=SUB_TEXT_COLOR)
-            show_more.grid(row=len(found[:30]) * 2 + 2, column=0, columnspan=len(headers), sticky="w", padx=6, pady=8)
+            show_more.grid(row=30 * 2 + 2, column=0, columnspan=len(headers), sticky="w", padx=6, pady=8)
+        enable_drag_scroll(table)
 
     def save_files(self):
-        # 全件を Excel と CSV で exports/ に保存する
+        # 絞り込んでいなければ全部、絞り込んでいれば当てはまる分だけを、Excel と CSV で exports/ に保存する
+        condition = describe_condition(self.word_field.get(), self.days)
         try:
-            excel_path = export.export_to_excel(self.app.database, config.EXPORT_DIR)
-            csv_path = export.export_to_csv(self.app.database, config.EXPORT_DIR)
+            if condition is None:
+                excel_path = export.export_to_excel(self.app.database, config.EXPORT_DIR)
+                csv_path = export.export_to_csv(self.app.database, config.EXPORT_DIR)
+            else:
+                excel_path = export.export_found(self.app.database, config.EXPORT_DIR, self.found, condition)
+                csv_path = export.export_to_csv(self.app.database, config.EXPORT_DIR, self.found, "_絞り込み")
         except Exception as e:
             self.app.show_error(e, back=lambda: self.app.show(HistoryScreen), back_text="履歴に戻る")
             return
         log.info("履歴を保存: %s / %s", excel_path.name, csv_path.name)
         disable_button(self.save_button)
         self.save_button.configure(text="保存しました")
-        make_label(self.top_area, f"exports/ に保存しました: {excel_path.name} と .csv", 16,
-                   color=SUB_TEXT_COLOR).pack(anchor="w")
+        self.condition_label.configure(text=f"exports/ に保存しました: {excel_path.name}(と .csv)", text_color=TEXT_COLOR)
 
 
-class EventsScreen(Screen):
+class EventsScreen(AdminScreen):
     # できごと(未登録カード、不正な開放、閉め忘れ、エラー)の新しい 30 件
     def __init__(self, app):
         super().__init__(app)
-        self.show_steps(ADMIN_STEPS, 1)
+        self.show_steps(ADMIN_STEPS, MENU_STEP)
         self.show_title("できごとの記録(新しい 30 件)")
         self.add_left_button("◀ メニュー", lambda: back_to_menu(app))
 
@@ -617,3 +702,4 @@ class EventsScreen(Screen):
 
         if not rows:
             show_empty(table, "まだ何も起きていません。", 3)
+        enable_drag_scroll(table)

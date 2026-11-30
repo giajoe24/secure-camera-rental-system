@@ -137,6 +137,37 @@ def show_as_selected(button, selected):
                          font=make_font(21))
 
 
+def enable_drag_scroll(scroll_frame):
+    # CTkScrollableFrame を、指でなぞって上下に動かせるようにする(タッチモニター用)。
+    # 中身を全部入れてから呼ぶ。中の部品すべてに「押した」「なぞった」を付ける
+    canvas = scroll_frame._parent_canvas
+    last_y = [0]
+
+    def press(event):
+        last_y[0] = event.y_root
+
+    def drag(event):
+        moved = event.y_root - last_y[0]
+        last_y[0] = event.y_root
+        box = canvas.bbox("all")
+        if box is None:
+            return
+        total = box[3] - box[1]
+        if total <= canvas.winfo_height():
+            return   # 全部見えているので動かさない
+        top = canvas.yview()[0] - moved / total
+        canvas.yview_moveto(max(0.0, min(1.0, top)))
+
+    def add_to(widget):
+        # customtkinter の bind ではなく tkinter の bind を使う(中の部品にも付けるため)
+        tkinter.Misc.bind(widget, "<ButtonPress-1>", press, add="+")
+        tkinter.Misc.bind(widget, "<B1-Motion>", drag, add="+")
+        for child in widget.winfo_children():
+            add_to(child)
+
+    add_to(canvas)
+
+
 def make_line(parent, thickness=1, color=LINE_COLOR):
     # 区切り線(CTkFrame だと 1px の線が出ないので tkinter.Frame)
     return tkinter.Frame(parent, height=thickness, bg=color, bd=0, highlightthickness=0)
@@ -148,6 +179,7 @@ def make_line(parent, thickness=1, color=LINE_COLOR):
 
 class Screen(customtkinter.CTkFrame):
     idle_timeout = True        # 放っておいたらホームに戻すか
+    idle_seconds = None        # 何秒でホームに戻すか(None なら config.IDLE_SECONDS)
     unlock_expected = False   # この画面の間はロックが開いていてもおかしくないか(不正な開放の検知で使う)
 
     def __init__(self, app):

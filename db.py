@@ -160,7 +160,7 @@ class Database:
                 if action == BORROW and rental is not None:
                     raise RentalError("いまは借りられません", "ほかの人が借りています。")
                 if action == RETURN and rental is None:
-                    raise RentalError("返却するカメラがありません", "カメラは貸し出されていません。")
+                    raise RentalError("返却するものがありません", "いまは貸し出されていません。")
 
                 self.add_log(conn, action, UNLOCK, user, due_at, now=now)
                 unlock()

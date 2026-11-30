@@ -103,6 +103,11 @@
   forced_open.py       解錠していないのにロックが開いたら警告
   user_info.py         部署と、利用停止・再開(users に列を足す)
   storage_check.py     SD カードの空き、古いファイルの削除、DB の点検
+  keyboard.py          画面のキーボード(USB キーボードなしで入力)
+  admin_pin.py         管理者の暗証番号
+  buzzer.py            ブザー(GPIO17、他励式の圧電ブザーを PWM で鳴らす)
+  error_test.py        管理メニューの「エラーを試す」
+  check_buzzer.py      ブザーの高さを聞き比べる(機器の確認用)
   pc_test.py           PC で試すときの代わりの機器(USE_HARDWARE = False)
   どれも screens.py などから「if config.USE_〜:」の 1 行で呼ばれる。False にすれば MUST だけの動きになる。
   MUST_ONLY = True にすると、全部まとめて OFF になる。

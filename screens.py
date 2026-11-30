@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 import customtkinter
 
 import admin_screen
+import buzzer
 import config
 import events
 import export
@@ -76,11 +77,11 @@ class HomeScreen(Screen):
         buttons.grid_columnconfigure((0, 1), weight=1, uniform="a")
         buttons.grid_rowconfigure(0, weight=1)
 
-        borrow_button = make_main_button(buttons, "カメラを借りる", self.start_borrow)
+        borrow_button = make_main_button(buttons, f"{config.ITEM_NAME}を借りる", self.start_borrow)
         borrow_button.configure(font=make_font(26, True))
         borrow_button.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
-        return_button = make_main_button(buttons, "カメラを返す", self.start_return)
+        return_button = make_main_button(buttons, f"{config.ITEM_NAME}を返す", self.start_return)
         return_button.configure(font=make_font(26, True))
         return_button.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
 
@@ -166,6 +167,9 @@ class ScanScreen(Screen):
         if card_id is None:
             self.back()  # 時間切れ
         else:
+            # 追加機能: 読めたら ピッ
+            if config.USE_BUZZER:
+                buzzer.card_read(self.app)
             self.use_card(card_id)
 
     def scan_again(self):
@@ -200,7 +204,7 @@ class ScanScreen(Screen):
                 self.app.show(TimeScreen, user=user)
             else:
                 if rental is None:
-                    raise RentalError("返すカメラがありません", "カメラは貸し出されていません。")
+                    raise RentalError(f"返す{config.ITEM_NAME}がありません", f"{config.ITEM_NAME}は貸し出されていません。")
                 self.app.show(ReturnConfirmScreen, user=user, rental=rental)
 
         except RentalError as e:
@@ -289,12 +293,13 @@ def make_table(parent, rows, columns=1):
 
 
 def show_unlock_notice(parent, button_text):
-    # 押すとロックが開くことを、黄色(注意の色)の太字の枠で先に知らせる(急に開いて驚かないように)
+    # 押すとロックが勢いよく外れることを、黄色(注意の色)の太字の枠で先に知らせる
+    # (中の物が飛び出して落ちたり、驚いたりしないように。中間報告でお客さんから)
     box = tkinter.Frame(parent, bg=YELLOW_TAG[1], highlightthickness=2, highlightbackground=YELLOW_TAG[0])
     box.pack(fill="x", pady=(8, 0))
     make_tag(box, "  注意  ", (WHITE, YELLOW_TAG[0])).pack(side="left", padx=10, pady=8)
-    make_label(box, f"「{button_text}」を押すと、ロックが「カチッ」と開きます。", 19, True,
-               YELLOW_TAG[0]).pack(side="left", padx=(0, 10))
+    text = f"「{button_text}」を押すと、ロックが勢いよく外れます。\n中の物が飛び出さないよう、手を添えてください。"
+    make_label(box, text, 18, True, YELLOW_TAG[0]).pack(side="left", padx=(0, 10), pady=6)
 
 
 class ConfirmScreen(Screen):
@@ -366,7 +371,7 @@ class ReturnConfirmScreen(Screen):
             ("借りた人", f"{rental['name']} さん"),
             ("貸出日時", format_date_time(parse_time(rental["rented_at"]))),
             ("返却予定", format_date_time(parse_time(rental["due_at"]))),
-        ])
+        ], columns=2)   # 注意書きが 2 行あるので、表は 2 列にして高さをおさえる
 
         self.rental = rental
         self.back_button = self.add_left_button("戻る", app.go_home)
@@ -466,6 +471,9 @@ class UnlockScreen(Screen):
                 events.add_event(self.app.database, events.LEFT_OPEN,
                                  f"{self.action}のあと {config.UNLOCKED_WARN_SECONDS} 秒 開いたまま({self.user['name']})")
                 self.warning_area.pack(fill="x", pady=(14, 0))
+                # 追加機能: ピッピッ で知らせる
+                if config.USE_BUZZER:
+                    buzzer.beep(self.app, 2)
 
         self.run_later(200, self.watch_lock)
 
