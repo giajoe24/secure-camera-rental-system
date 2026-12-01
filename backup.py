@@ -1,4 +1,4 @@
-# 追加機能: DB のバックアップ(config.USE_BACKUP)
+# 追加機能: DB のバックアップ
 # 起動時と1時間ごとに見て、今日の分がなければ backups/ にコピーを作る。
 # BACKUP_KEEP_DAYS 日より古いものは消す。
 

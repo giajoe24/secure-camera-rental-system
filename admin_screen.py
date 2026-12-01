@@ -168,8 +168,7 @@ class AdminMenuScreen(AdminScreen):
             ("利用者の一覧", lambda: app.show(UserListScreen)),
             ("貸出の履歴", lambda: app.show(HistoryScreen)),
         ]
-        if config.USE_EVENTS:
-            menu.append(("できごとの記録", lambda: app.show(EventsScreen)))
+        menu.append(("できごとの記録", lambda: app.show(EventsScreen)))
         if config.USE_ERROR_TEST:
             menu.append(("エラーを試す", lambda: app.show(error_test.ErrorTestScreen, back=back_to_menu)))
         for i, (text, command) in enumerate(menu):
@@ -223,10 +222,9 @@ class RegisterScreen(AdminScreen):
 
         # 追加機能: 部署(社員番号の右に置いて、画面の高さを増やさない)
         self.department_entry = None
-        if config.USE_USER_INFO:
-            make_label(form, "部署", color=SUB_TEXT_COLOR).grid(row=0, column=2, sticky="w", padx=(16, 8), pady=6)
-            self.department_entry = TextField(form, self, "部署", "例: SOUMU(なくてもよい)")
-            self.department_entry.grid(row=0, column=3, sticky="ew", pady=6)
+        make_label(form, "部署", color=SUB_TEXT_COLOR).grid(row=0, column=2, sticky="w", padx=(16, 8), pady=6)
+        self.department_entry = TextField(form, self, "部署", "例: SOUMU(なくてもよい)")
+        self.department_entry.grid(row=0, column=3, sticky="ew", pady=6)
 
         make_label(form, "氏名", color=SUB_TEXT_COLOR).grid(row=1, column=0, sticky="w", pady=6)
         self.name_entry = TextField(form, self, "氏名(ローマ字)", "例: YAMADA TARO")
@@ -336,11 +334,10 @@ class UserListScreen(AdminScreen):
             state = ""
             if is_admin(app.database, user):
                 state = make_tag(table, "  管理者  ", BLUE_TAG)
-            if config.USE_USER_INFO:
-                if user_info.department_of(user) != "":
-                    name_text += "\n" + user_info.department_of(user)   # 部署は名前の下に
-                if not user_info.is_active(user):
-                    state = make_tag(table, "  停止中  ", YELLOW_TAG)
+            if user_info.department_of(user) != "":
+                name_text += "\n" + user_info.department_of(user)   # 部署は名前の下に
+            if not user_info.is_active(user):
+                state = make_tag(table, "  停止中  ", YELLOW_TAG)
 
             edit_button = make_sub_button(table, "編集", lambda u=user: app.show(EditUserScreen, user_id=u["id"]),
                                           width=110, height=48)
@@ -402,10 +399,9 @@ class EditUserScreen(AdminScreen):
         self.number_entry.grid(row=0, column=1, sticky="ew", pady=6)
 
         self.department_entry = None
-        if config.USE_USER_INFO:
-            make_label(form, "部署", color=SUB_TEXT_COLOR).grid(row=0, column=2, sticky="w", padx=(16, 8), pady=6)
-            self.department_entry = TextField(form, self, "部署", "なくてもよい", user_info.department_of(self.user))
-            self.department_entry.grid(row=0, column=3, sticky="ew", pady=6)
+        make_label(form, "部署", color=SUB_TEXT_COLOR).grid(row=0, column=2, sticky="w", padx=(16, 8), pady=6)
+        self.department_entry = TextField(form, self, "部署", "なくてもよい", user_info.department_of(self.user))
+        self.department_entry.grid(row=0, column=3, sticky="ew", pady=6)
 
         make_label(form, "氏名", color=SUB_TEXT_COLOR).grid(row=1, column=0, sticky="w", pady=6)
         self.name_entry = TextField(form, self, "氏名(ローマ字)", "例: YAMADA TARO", self.user["name"])
@@ -420,7 +416,7 @@ class EditUserScreen(AdminScreen):
             self.add_action(actions, "管理者をやめる", self.press_admin)
         else:
             self.add_action(actions, "管理者にする", self.press_admin)
-        if config.USE_USER_INFO and not self.admin:
+        if not self.admin:
             if user_info.is_active(self.user):
                 self.add_action(actions, "利用停止", self.press_active)
             else:
@@ -475,7 +471,7 @@ class EditUserScreen(AdminScreen):
                 set_admin(self.app.database, self.user, False)
                 message = "管理者をやめました。"
             else:
-                if config.USE_USER_INFO and not user_info.is_active(self.user):
+                if not user_info.is_active(self.user):
                     raise RentalError("管理者にできません", "利用停止中の人は管理者にできません。先に「利用再開」を押してください。")
                 set_admin(self.app.database, self.user, True)
                 message = "管理者にしました。"
@@ -630,9 +626,8 @@ class HistoryScreen(AdminScreen):
 
         headers = ["貸出日時", "借りた人", "返した人", "返却日時"]
         widths = [130, 0, 0, 130]
-        if config.USE_OVERDUE_RECORD:
-            headers.append("延滞")
-            widths.append(80)
+        headers.append("延滞")
+        widths.append(80)
         table = make_table(self.table_area, headers, widths)
 
         # 画面には新しい順に 30 件まで出す(list_rentals は古い順なので逆にする)
@@ -646,12 +641,11 @@ class HistoryScreen(AdminScreen):
                 returned = format_date_time(parse_time(rental["returned_at"]))
 
             row = [format_date_time(parse_time(rental["rented_at"])), rental["borrower_name"], returner, returned]
-            if config.USE_OVERDUE_RECORD:
-                late = overdue_record.late_minutes_of(rental)
-                if late:
-                    row.append(make_tag(table, f" {late}分 ", YELLOW_TAG))
-                else:
-                    row.append("")
+            late = overdue_record.late_minutes_of(rental)
+            if late:
+                row.append(make_tag(table, f" {late}分 ", YELLOW_TAG))
+            else:
+                row.append("")
             add_table_row(table, i, row)
 
         if not self.found:

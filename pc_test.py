@@ -11,7 +11,6 @@ import tkinter
 
 import customtkinter
 
-import config
 
 from gui_parts import SUB_TEXT_COLOR, make_font, make_label, make_sub_button
 
@@ -44,15 +43,13 @@ class PcLock:
     def __init__(self):
         self.ready = True
         self.locked = True
-        self.stuck = False   # True のときは、解錠してもロックが開かない(取り消しを試す用)
 
     def is_locked(self):
         return self.locked
 
     def open(self):
         log.info("(PC)解錠パルスを出したことにします")
-        if not self.stuck:
-            self.locked = False   # 本物もパルスでラッチが外れると「開いた」になる
+        self.locked = False   # 本物もパルスでラッチが外れると「開いた」になる
 
     def close(self):
         pass
@@ -106,14 +103,7 @@ class TestWindow(customtkinter.CTkToplevel):
         self.state_label.pack(anchor="w", padx=12, pady=(0, 6))
         make_sub_button(self, "ロックを閉める(施錠)", self.relock, width=310, height=40).pack(padx=12, pady=3)
         make_sub_button(self, "こじ開ける(不正な開放を試す)", self.force_open, width=310, height=40).pack(padx=12, pady=3)
-
-        self.stuck_box = customtkinter.CTkCheckBox(self, text="ロックが外れない(取り消しを試す)", font=make_font(14),
-                                                   command=self.change_stuck)
-        self.stuck_box.pack(anchor="w", padx=12, pady=(10, 2))
-        self.stuck_label = make_label(self, "", 13, color=SUB_TEXT_COLOR)
-        self.stuck_label.configure(wraplength=310)
-        self.stuck_label.pack(anchor="w", padx=12)
-        self.change_stuck()
+        # 「ロックが外れない」は「エラーを試す」でできる(実機でも使えるので、そちらにまとめた)
 
         # ---- ブザー ----
         self.buzzer_label = make_label(self, "", 15, True)
@@ -160,17 +150,6 @@ class TestWindow(customtkinter.CTkToplevel):
 
     def force_open(self):
         self.lock.locked = False
-
-    def change_stuck(self):
-        self.lock.stuck = self.stuck_box.get() == 1
-        if self.lock.stuck:
-            text = (f"ON:「借りる」「返す」を押してもロックが開きません。"
-                    f"{config.UNLOCK_WAIT_SECONDS} 秒後に取り消しの画面になります。")
-        else:
-            text = "OFF:「借りる」「返す」を押すとロックが開きます。"
-        self.stuck_label.configure(text=text)
-
-    # ---- 0.1 秒ごとに表示を最新にする ----
 
     def update_panel(self):
         if self.lock.locked:

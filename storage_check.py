@@ -1,4 +1,4 @@
-# 追加機能: 容量と DB の見張り(config.USE_STORAGE_CHECK)
+# 追加機能: 容量と DB の見張り
 #   ・SD カードの空きが LOW_SPACE_MB より少なくなったら、できごとに記録してホームに警告を出す
 #   ・exports/ の古いファイル(EXPORT_KEEP_DAYS 日より前)と、書きかけで残った .tmp を消す
 #   ・起動したときに DB が壊れていないか点検する(PRAGMA quick_check)

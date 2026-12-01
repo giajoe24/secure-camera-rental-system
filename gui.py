@@ -86,8 +86,7 @@ class App(customtkinter.CTk):
             self.clock_label.configure(text=text)
 
         # 追加機能: 解錠していないのにロックが開いていないか
-        if config.USE_FORCED_OPEN_CHECK:
-            forced_open.check(self)
+        forced_open.check(self)
 
         # しばらく触られていなければホームに戻す
         idle_seconds = self.screen.idle_seconds or config.IDLE_SECONDS

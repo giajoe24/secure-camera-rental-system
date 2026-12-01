@@ -63,11 +63,10 @@ class HomeScreen(Screen):
             self.due_label.pack(anchor="w", pady=(6, 0))
 
         # 追加機能: 期限切れの表示
-        if config.USE_OVERDUE_DISPLAY:
-            overdue_display.show_on_home(self, rental)
+        overdue_display.show_on_home(self, rental)
 
         # 追加機能: SD カードの空きが少ないとき
-        if config.USE_STORAGE_CHECK and storage_check.low_space:
+        if storage_check.low_space:
             text = "SD カードの空きが少なくなっています。管理者に連絡してください。"
             make_label(self.top_area, text, 16, True, ERROR_TEXT_COLOR).pack(anchor="w", pady=(4, 0))
 
@@ -97,11 +96,10 @@ class HomeScreen(Screen):
             disable_button(borrow_button)
 
         # 追加機能: 管理画面
-        if config.USE_ADMIN_SCREEN:
-            admin_screen.add_button_on_home(self)
+        admin_screen.add_button_on_home(self)
 
         # 追加機能: 延長
-        if config.USE_EXTEND and can_use_lock(app.lock):
+        if can_use_lock(app.lock):
             extend.add_button_on_home(self, rental)
 
     def start_borrow(self):
@@ -194,8 +192,7 @@ class ScanScreen(Screen):
                 raise RentalError("登録されていない社員証です", "利用の登録は管理者に頼んでください。")
 
             # 追加機能: 利用停止中の社員証は使えない
-            if config.USE_USER_INFO:
-                user_info.check_active(user)
+            user_info.check_active(user)
 
             rental = self.app.database.current_rental()
             if self.purpose == BORROW:
@@ -244,11 +241,10 @@ class TimeScreen(Screen):
             self.time_buttons[minutes] = button
 
         # 追加機能: 日をまたぐ貸出(残りの場所に横長で置く)
-        if config.USE_LONG_RENTAL:
-            count = len(config.RENTAL_MINUTES)
-            other_button = make_sub_button(grid, "その他(日をまたぐ)", self.choose_long, height=60)
-            other_button.configure(font=make_font(19))
-            other_button.grid(row=count // 4, column=count % 4, columnspan=4 - count % 4, sticky="ew", padx=6, pady=6)
+        count = len(config.RENTAL_MINUTES)
+        other_button = make_sub_button(grid, "その他(日をまたぐ)", self.choose_long, height=60)
+        other_button.configure(font=make_font(19))
+        other_button.grid(row=count // 4, column=count % 4, columnspan=4 - count % 4, sticky="ew", padx=6, pady=6)
 
         # 返却予定は下の帯に出す(画面が狭くても必ず見えるように)
         self.due_label = self.add_footer_label()
@@ -515,7 +511,7 @@ class DoneScreen(Screen):
             make_label(self.top_area, f"返却予定は {format_date_time(due_at)} です。", 20).pack(anchor="w", pady=(8, 0))
 
         # 追加機能: 遅れて返したら何分遅れたかを出す
-        if config.USE_OVERDUE_RECORD and rental is not None:
+        if rental is not None:
             overdue_record.show_on_done(self, rental["due_at"])
 
         make_label(self.content_area, "まもなくホームに戻ります。", color=SUB_TEXT_COLOR).pack(anchor="w")

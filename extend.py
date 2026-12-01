@@ -1,4 +1,4 @@
-# 追加機能: 返却予定の延長(config.USE_EXTEND)
+# 追加機能: 返却予定の延長
 # 貸出中はホームに「延長する」を出す。登録している人なら、借りた本人でなくても延ばせる。
 # 期限を過ぎてから延ばすときは「今」から延ばす。
 # 延長も記録は書き換えず、「延長」の行を足す(新しい返却予定はその行に入る)
@@ -33,8 +33,7 @@ def card_read(app, card_id):
     user = app.database.find_user_by_card(card_id)
     if user is None:
         raise RentalError("登録されていない社員証です", "利用の登録は管理者に頼んでください。")
-    if config.USE_USER_INFO:
-        user_info.check_active(user)
+    user_info.check_active(user)
 
     rental = app.database.current_rental()
     if rental is None:

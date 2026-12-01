@@ -42,8 +42,7 @@ def main():
     admin_screen.create_admin_table(database)
     admin_pin.add_column(database)
     events.create_events_table(database)
-    if config.USE_USER_INFO:
-        user_info.add_columns(database)
+    user_info.add_columns(database)
 
     # 前回、解錠したまま止まっていたら取り消しにしておく
     unfinished = database.close_unfinished()
@@ -79,16 +78,13 @@ def main():
         pc_test.TestWindow(app, card_reader, lock)
 
     # 追加機能: DB のバックアップ
-    if config.USE_BACKUP:
-        backup.start_daily_backup(app)
+    backup.start_daily_backup(app)
 
     # 追加機能: 期限切れをできごとに記録(1 分ごと)
-    if config.USE_EVENTS:
-        events.start_overdue_check(app)
+    events.start_overdue_check(app)
 
     # 追加機能: 容量と DB の見張り(1 時間ごと)
-    if config.USE_STORAGE_CHECK:
-        storage_check.start_watch(app)
+    storage_check.start_watch(app)
 
     try:
         app.mainloop()

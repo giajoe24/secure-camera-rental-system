@@ -47,8 +47,7 @@ def is_late(rental, now):
 
 def rental_headers():
     headers = list(RENTAL_HEADERS)
-    if config.USE_OVERDUE_RECORD:
-        headers.append("延滞(分)")
+    headers.append("延滞(分)")
     return headers
 
 
@@ -64,8 +63,7 @@ def rental_row(rental, for_excel):
 
     row = [rental["borrower_number"], rental["borrower_name"], times[0], times[1],
            rental["returner_number"], rental["returner_name"], times[2], state]
-    if config.USE_OVERDUE_RECORD:
-        row.append(overdue_record.late_minutes_of(rental))
+    row.append(overdue_record.late_minutes_of(rental))
     return row
 
 
@@ -91,8 +89,7 @@ def add_sheet(book, title, headers, widths, rows):
 
 def add_rentals_sheet(book, rentals, now):
     widths = list(RENTAL_WIDTHS)
-    if config.USE_OVERDUE_RECORD:
-        widths.append(10)
+    widths.append(10)
     sheet = add_sheet(book, "貸出一覧", rental_headers(), widths,
                       [rental_row(rental, for_excel=True) for rental in rentals])
 
@@ -130,11 +127,10 @@ def export_to_excel(database, output_dir, file_name=None):
               [8, 18, 8, 10, 12, 16, 18, 30], log_rows)
 
     # 追加機能: できごと(未登録カード、不正な開放、閉め忘れ、エラー)
-    if config.USE_EVENTS:
-        event_rows = []
-        for event in events.list_events(database):
-            event_rows.append([event["id"], to_time(event["time"]), event["kind"], event["detail"]])
-        add_sheet(book, "できごと", ["番号", "日時", "種類", "内容"], [8, 18, 14, 60], event_rows)
+    event_rows = []
+    for event in events.list_events(database):
+        event_rows.append([event["id"], to_time(event["time"]), event["kind"], event["detail"]])
+    add_sheet(book, "できごと", ["番号", "日時", "種類", "内容"], [8, 18, 14, 60], event_rows)
 
     add_users_sheet(book, database)
 
@@ -175,21 +171,19 @@ def add_users_sheet(book, database):
     """)
     headers = ["社員番号", "氏名"]
     widths = [12, 18]
-    if config.USE_USER_INFO:
-        headers += ["部署", "状態"]
-        widths += [18, 10]
+    headers += ["部署", "状態"]
+    widths += [18, 10]
     headers.append("管理者")
     widths.append(8)
 
     rows = []
     for user in users:
         row = [user["employee_number"], user["name"]]
-        if config.USE_USER_INFO:
-            if user["active"] == 1:
-                state = "利用中"
-            else:
-                state = "停止中"
-            row += [user["department"], state]
+        if user["active"] == 1:
+            state = "利用中"
+        else:
+            state = "停止中"
+        row += [user["department"], state]
         if user["is_admin"]:
             row.append("○")
         else:

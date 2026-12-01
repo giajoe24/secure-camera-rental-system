@@ -1,4 +1,4 @@
-# 追加機能: できごとの記録(config.USE_EVENTS)
+# 追加機能: できごとの記録
 # 貸出・返却(logs)とは別に、管理者が知っておきたいことを残す。これも追加するだけ。
 #   未登録カード   登録されていない社員証がかざされた
 #   不正な開放     解錠していないのにロックが開いた
@@ -10,7 +10,6 @@
 import logging
 from datetime import datetime
 
-import config
 from db import TIME_FORMAT, parse_time
 
 log = logging.getLogger(__name__)
@@ -36,8 +35,6 @@ def create_events_table(database):
 
 def add_event(database, kind, detail=""):
     # 記録に失敗しても、貸出・返却は止めない
-    if not config.USE_EVENTS:
-        return
     try:
         database.execute("INSERT INTO events (time, kind, detail) VALUES (?, ?, ?)",
                          (datetime.now().strftime(TIME_FORMAT), kind, detail))
