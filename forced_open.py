@@ -32,7 +32,7 @@ class ForcedOpenScreen(Screen):
         self.footer.pack_forget()
         make_tag(self.top_area, "  警告  ", RED_TAG).pack(anchor="w", pady=(0, 10))
         make_label(self.top_area, "ロックが開いています", 28, True, RED_TAG[0]).pack(anchor="w")
-        make_label(self.top_area, "解錠していないのにロックが開けられました。管理者に連絡してください。", 20,
+        make_label(self.top_area, "ロックが開けられました。管理者に連絡してください。", 20,
                    True).pack(anchor="w", pady=(8, 0))
         make_label(self.content_area, "ロックを閉めると、ホームに戻ります。", color=SUB_TEXT_COLOR).pack(anchor="w")
         # 追加機能: 閉まるまでブザーを鳴らし続ける

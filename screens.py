@@ -134,7 +134,7 @@ class ScanScreen(Screen):
             else:
                 steps = RETURN_STEPS
         self.show_steps(steps, 0)
-        self.show_title("社員証をカードリーダーにかざしてください", "読み取るまで、社員証を動かさないでください。")
+        self.show_title("社員証をカードリーダーにかざしてください", "読み取るまで動かさないでください。")
 
         self.remaining_label = make_label(self.content_area, "", color=SUB_TEXT_COLOR)
         self.remaining_label.pack(anchor="w")
@@ -298,7 +298,7 @@ def show_unlock_notice(parent, button_text):
     box = tkinter.Frame(parent, bg=YELLOW_TAG[1], highlightthickness=2, highlightbackground=YELLOW_TAG[0])
     box.pack(fill="x", pady=(8, 0))
     make_tag(box, "  注意  ", (WHITE, YELLOW_TAG[0])).pack(side="left", padx=10, pady=8)
-    text = f"「{button_text}」を押すと、ロックが勢いよく外れます。\n中の物が飛び出さないよう、手を添えてください。"
+    text = f"「{button_text}」を押すと、ロックが勢いよく外れます。\n中の物の飛び出しに注意してください。"
     make_label(box, text, 18, True, YELLOW_TAG[0]).pack(side="left", padx=(0, 10), pady=6)
 
 
@@ -429,7 +429,7 @@ class UnlockScreen(Screen):
         self.title_label.pack(anchor="w")
         self.guide_label = make_label(self.top_area, "ロックを開けてください。", 22, True)
         self.guide_label.pack(anchor="w", pady=(8, 0))
-        make_label(self.top_area, self.reminder, 18, True, BLUE_TAG[0]).pack(anchor="w", pady=(6, 0))
+        make_label(self.top_area, self.reminder, 18, False, BLUE_TAG[0]).pack(anchor="w", pady=(6, 0))
 
         self.note_label = make_label(self.content_area, "", color=SUB_TEXT_COLOR)
         self.note_label.pack(anchor="w")
@@ -452,7 +452,7 @@ class UnlockScreen(Screen):
                 self.state = "開いた"
                 self.open_time = now
                 self.guide_label.configure(text=self.what_to_do)
-                self.note_label.configure(text="ロックを閉めると、記録して完了します。")
+                self.note_label.configure(text="")   # 上の案内で十分なので、ここには出さない
             elif now - self.start_time > config.UNLOCK_WAIT_SECONDS:
                 self.give_up()
                 return
