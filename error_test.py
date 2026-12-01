@@ -1,5 +1,5 @@
 # 追加機能: エラーを試す(config.USE_ERROR_TEST)
-# 管理メニューの「エラーを試す」で選ぶと、次の操作で 1 回だけ、わざとエラーを起こす。
+# 本体とは別の小さいウィンドウ(ErrorTestWindow)で選ぶと、次の操作で 1 回だけ、わざとエラーを起こす。
 # 実機でも PC でも使える。エラーの画面の確認や、お客さんへの説明に使う。
 # (本番で使わないときは config.USE_ERROR_TEST = False にする)
 #
@@ -19,11 +19,10 @@ import sqlite3
 import customtkinter
 
 import buzzer
-import config
 import events
 import storage_check
 from card_reader import CardReaderError
-from gui_parts import BLUE, ERROR_TEXT_COLOR, Screen, make_font, make_label, make_sub_button
+from gui_parts import BLUE, SUB_TEXT_COLOR, make_label, make_sub_button
 from lock import LockError
 
 log = logging.getLogger(__name__)
@@ -91,56 +90,72 @@ def install(database, card_reader, lock):
     return TestCardReader(card_reader), TestLock(lock)
 
 
-class ErrorTestScreen(Screen):
-    idle_seconds = config.ADMIN_IDLE_SECONDS
-
-    def __init__(self, app, back, message=None):
+class ErrorTestWindow(customtkinter.CTkToplevel):
+    # 本体の画面とは別の、小さいウィンドウ(管理画面には入れない)
+    # 本体の上にいつも出しておき、「たたむ」で小さくできる
+    def __init__(self, app, place):
         super().__init__(app)
-        self.back = back
-        self.show_title("エラーを試す", message or "選ぶと、次の操作で 1 回だけエラーが起きます。")
-        self.add_left_button("◀ メニュー", lambda: back(app))
-        self.add_right_button("ホームで試す", app.go_home)
+        self.app = app
+        self.title("エラーを試す")
+        self.geometry(place)
+        self.attributes("-topmost", True)   # 全画面の本体より上に出す
 
-        buttons = customtkinter.CTkFrame(self.content_area, fg_color="transparent")
-        buttons.pack(fill="x")
-        buttons.grid_columnconfigure((0, 1, 2), weight=1, uniform="a")
+        top = customtkinter.CTkFrame(self, fg_color="transparent")
+        top.pack(fill="x", padx=10, pady=(8, 4))
+        make_label(top, "エラーを試す", 16, True).pack(side="left")
+        self.fold_button = make_sub_button(top, "たたむ", self.fold, width=80, height=36)
+        self.fold_button.pack(side="right")
+
+        self.body = customtkinter.CTkFrame(self, fg_color="transparent")
+        self.body.pack(fill="both", expand=True, padx=10)
+        make_label(self.body, "押すと、次の操作で 1 回だけ起きます", 13, color=SUB_TEXT_COLOR).pack(anchor="w")
         items = [
-            (CARD, lambda: self.arm(CARD, "次に社員証をかざしたときに起きます。")),
-            (DB, lambda: self.arm(DB, "次に「借りる」「返す」を押したときに起きます。")),
-            (LOCK_ERROR, lambda: self.arm(LOCK_ERROR, "次に「借りる」「返す」を押したときに起きます。")),
-            (LOCK_STUCK, lambda: self.arm(LOCK_STUCK, "次に「借りる」「返す」を押すと、ロックが外れず取り消しになります。")),
-            ("容量不足", self.pretend_low_space),
+            (CARD, lambda: self.arm(CARD)),
+            (DB, lambda: self.arm(DB)),
+            (LOCK_ERROR, lambda: self.arm(LOCK_ERROR)),
+            (LOCK_STUCK, lambda: self.arm(LOCK_STUCK)),
+            ("容量不足にする", self.pretend_low_space),
             ("ブザーを鳴らす", lambda: buzzer.beep(app, 2)),
+            ("全部取り消す", self.clear),
         ]
-        for i, (text, command) in enumerate(items):
-            button = make_sub_button(buttons, text, command, height=60)
-            button.configure(font=make_font(18, True))
-            button.grid(row=i // 3, column=i % 3, sticky="ew", padx=6, pady=6)
+        for text, command in items:
+            make_sub_button(self.body, text, command, width=250, height=40).pack(pady=3)
+        self.state_label = make_label(self.body, "", 13, True, BLUE)
+        self.state_label.configure(wraplength=250, justify="left")
+        self.state_label.pack(anchor="w", pady=(8, 0))
+        self.show_state()
 
+    def fold(self):
+        if self.body.winfo_manager() == "":
+            self.body.pack(fill="both", expand=True, padx=10)
+            self.fold_button.configure(text="たたむ")
+        else:
+            self.body.pack_forget()
+            self.fold_button.configure(text="ひらく")
+
+    def show_state(self):
+        lines = []
         if waiting:
-            text = "起こす予定: " + "、".join(sorted(waiting))
-            make_label(self.content_area, text, 17, True, BLUE).pack(anchor="w", pady=(10, 0))
-            make_sub_button(self.content_area, "予定を全部取り消す", self.clear, width=240,
-                            height=56).pack(anchor="w", pady=(6, 0))
+            lines.append("起こす予定: " + "、".join(sorted(waiting)))
         if storage_check.low_space:
-            make_label(self.content_area, "いまは「容量不足」の表示中です(1 時間ごとの確認で元に戻ります)。", 16,
-                       color=ERROR_TEXT_COLOR).pack(anchor="w", pady=(6, 0))
+            lines.append("容量不足の表示中")
+        if not lines:
+            lines.append("予定なし")
+        self.state_label.configure(text="\n".join(lines))
+        self.after(500, self.show_state)   # 起きたら予定から消えるので、0.5 秒ごとに出し直す
 
-    def again(self, message):
-        self.app.show(ErrorTestScreen, back=self.back, message=message)
-
-    def arm(self, name, when):
+    def arm(self, name):
         waiting.add(name)
         log.info("(試す)%sを予定しました", name)
-        self.again(f"「{name}」を予定しました。{when}")
 
     def pretend_low_space(self):
         if not storage_check.low_space:
             storage_check.low_space = True
             events.add_event(self.app.database, events.LOW_SPACE, "(試す)容量不足にしました")
-        self.again("「容量不足」にしました。ホームに警告が出ます。")
+            self.app.go_home()   # ホームの警告を出し直す
 
     def clear(self):
         waiting.clear()
-        storage_check.low_space = False
-        self.again("予定を全部取り消しました。")
+        if storage_check.low_space:
+            storage_check.low_space = False
+            self.app.go_home()

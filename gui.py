@@ -33,6 +33,7 @@ class App(customtkinter.CTk):
         self.card_reader = card_reader
         self.lock = lock
         self.buzzer = None   # 追加機能: ブザー(main.py が入れる)
+        self.admin_user = None   # 追加機能: 今、管理画面に入っている管理者(admin_screen.py の open_menu で入れる)
         self.screen = None
         self.last_touch_time = time.monotonic()
 

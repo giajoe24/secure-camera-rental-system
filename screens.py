@@ -22,6 +22,7 @@ import storage_check
 import user_info
 import overdue_display
 import overdue_record
+import registration_request
 from db import BORROW, RETURN, RentalError, parse_time
 from gui_parts import (BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, WHITE,
                        YELLOW_TAG, Screen, disable_button, enable_main_button, format_date_time, format_minutes,
@@ -189,7 +190,13 @@ class ScanScreen(Screen):
             if user is None:
                 log.info("未登録の社員証: %s", card_id)
                 events.add_event(self.app.database, events.UNKNOWN_CARD, f"カードID {card_id}")
-                raise RentalError("登録されていない社員証です", "利用の登録は管理者に頼んでください。")
+                # 追加機能: その場で利用登録を申請できる
+                error = RentalError("登録されていない社員証です", "使うには、利用登録を申請してください。")
+                self.app.show_error(error, retry=lambda: self.app.show(registration_request.RequestScreen,
+                                                                       card_id=card_id),
+                                    retry_text="利用登録を申請する", back=self.back,
+                                    back_text=f"{self.back_name}に戻る")
+                return
 
             # 追加機能: 利用停止中の社員証は使えない
             user_info.check_active(user)

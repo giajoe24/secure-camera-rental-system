@@ -4,6 +4,7 @@
 import logging
 from logging.handlers import RotatingFileHandler
 
+import admin_log
 import admin_pin
 import admin_screen
 import backup
@@ -13,6 +14,7 @@ import error_test
 import events
 import export
 import pc_test
+import registration_request
 import storage_check
 import user_info
 from card_reader import NfcCardReader
@@ -41,6 +43,8 @@ def main():
     database.create_tables()
     admin_screen.create_admin_table(database)
     admin_pin.add_column(database)
+    admin_log.create_table(database)
+    registration_request.create_table(database)
     events.create_events_table(database)
     user_info.add_columns(database)
 
@@ -76,6 +80,13 @@ def main():
 
     if not config.USE_HARDWARE:
         pc_test.TestWindow(app, card_reader, lock)
+
+    # 追加機能: エラーを試すウィンドウ(PC ではテスト用ウィンドウの下、実機では右上)
+    if config.USE_ERROR_TEST:
+        if config.USE_HARDWARE:
+            error_test.ErrorTestWindow(app, "280x420-0+0")
+        else:
+            error_test.ErrorTestWindow(app, "280x420+1170+0")
 
     # 追加機能: DB のバックアップ
     backup.start_daily_backup(app)

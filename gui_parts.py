@@ -140,23 +140,25 @@ def show_as_selected(button, selected):
 def enable_drag_scroll(scroll_frame):
     # CTkScrollableFrame を、指でなぞって上下に動かせるようにする(タッチモニター用)。
     # 中身を全部入れてから呼ぶ。中の部品すべてに「押した」「なぞった」を付ける
+    # 注意: キャンバスは少しずつ(数 px)動かそうとしても、きりのいい位置に丸められて動かない。
+    #       なので「押したときの位置 + なぞった量」を自分で覚えておいて、そこへ動かす
     canvas = scroll_frame._parent_canvas
-    last_y = [0]
+    start = {"finger_y": 0, "top_px": 0}
 
     def press(event):
-        last_y[0] = event.y_root
+        start["finger_y"] = event.y_root
+        start["top_px"] = canvas.canvasy(0)   # 今、表の何 px 目がいちばん上に見えているか
 
     def drag(event):
-        moved = event.y_root - last_y[0]
-        last_y[0] = event.y_root
         box = canvas.bbox("all")
         if box is None:
             return
         total = box[3] - box[1]
         if total <= canvas.winfo_height():
             return   # 全部見えているので動かさない
-        top = canvas.yview()[0] - moved / total
-        canvas.yview_moveto(max(0.0, min(1.0, top)))
+        moved = event.y_root - start["finger_y"]   # 押してからなぞった量(上になぞるとマイナス)
+        top_px = start["top_px"] - moved
+        canvas.yview_moveto(max(0.0, min(1.0, top_px / total)))
 
     def add_to(widget):
         # customtkinter の bind ではなく tkinter の bind を使う(中の部品にも付けるため)

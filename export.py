@@ -14,6 +14,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 import config
+import admin_log
 import events
 import overdue_record
 from db import minutes_past, parse_time
@@ -131,6 +132,12 @@ def export_to_excel(database, output_dir, file_name=None):
     for event in events.list_events(database):
         event_rows.append([event["id"], to_time(event["time"]), event["kind"], event["detail"]])
     add_sheet(book, "できごと", ["番号", "日時", "種類", "内容"], [8, 18, 14, 60], event_rows)
+
+    # 追加機能: 管理者の操作の記録(古い順)
+    admin_rows = []
+    for row in reversed(admin_log.list_recent(database)):
+        admin_rows.append([row["id"], to_time(row["time"]), row["admin_name"] or "", row["action"], row["detail"]])
+    add_sheet(book, "管理の記録", ["番号", "日時", "管理者", "したこと", "内容"], [8, 18, 16, 20, 50], admin_rows)
 
     add_users_sheet(book, database)
 

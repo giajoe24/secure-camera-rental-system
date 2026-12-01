@@ -9,11 +9,14 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import admin_fix
+import admin_log
 import admin_pin
 import admin_screen
 import buzzer
 import config
 import error_test
+import registration_request
 import events
 import export
 import extend
@@ -37,6 +40,8 @@ class AddonTest(unittest.TestCase):
         self.database.create_tables()
         admin_screen.create_admin_table(self.database)
         admin_pin.add_column(self.database)
+        admin_log.create_table(self.database)
+        registration_request.create_table(self.database)
         events.create_events_table(self.database)
         user_info.add_columns(self.database)
         self.database.add_user("1000001", "管理 太郎", "AAAA")
@@ -150,7 +155,7 @@ class AddonTest(unittest.TestCase):
         self.borrow(self.mori, 30)
         path = export.export_to_excel(self.database, Path(self.folder) / "exports")
         book = load_workbook(path)
-        self.assertEqual(book.sheetnames, ["貸出一覧", "操作の記録", "できごと", "利用者"])
+        self.assertEqual(book.sheetnames, ["貸出一覧", "操作の記録", "できごと", "管理の記録", "利用者"])
         self.assertEqual(book["操作の記録"].max_row, 3)   # 見出し + 解錠 + 完了
 
 
@@ -361,9 +366,9 @@ class AddonTest(unittest.TestCase):
     def test_describe_condition(self):
         describe = admin_screen.describe_condition
         self.assertIsNone(describe("", None))
-        self.assertEqual(describe("MORI", None), "名前・社員番号に「MORI」")
+        self.assertEqual(describe("MORI", None), "MORI さん")
         self.assertEqual(describe("", 1), "今日の貸出")
-        self.assertEqual(describe("MORI", 7), "名前・社員番号に「MORI」・7日以内の貸出")
+        self.assertEqual(describe("MORI", 7), "MORI さん・7日以内の貸出")
 
     def test_export_found_saves_only_found_rentals(self):
         from openpyxl import load_workbook
@@ -392,6 +397,38 @@ class AddonTest(unittest.TestCase):
         self.assertNotIn("1234", row["pin_hash"])   # 番号そのものは入れていない
         admin_pin.clear_pin(self.database, self.admin)
         self.assertFalse(admin_pin.has_pin(self.database, self.admin))
+
+    def test_admin_pin_is_salted_and_upgrades_old_hash(self):
+        admin_pin.set_pin(self.database, self.admin, "2580")
+        first = self.database.select_one("SELECT pin_hash FROM admins WHERE user_id = ?", (self.admin["id"],))[0]
+        admin_pin.set_pin(self.database, self.admin, "2580")
+        second = self.database.select_one("SELECT pin_hash FROM admins WHERE user_id = ?", (self.admin["id"],))[0]
+        self.assertNotEqual(first, second)   # 同じ番号でも、毎回ちがう salt なので保存される値がちがう
+        self.assertTrue(admin_pin.check_pin(self.database, self.admin, "2580"))
+        # 前のやり方で保存されていた番号も通り、新しいやり方に置き換わる
+        import hashlib
+        old = hashlib.sha256(f"{self.admin['id']}:1357".encode()).hexdigest()
+        self.database.execute("UPDATE admins SET pin_hash = ? WHERE user_id = ?", (old, self.admin["id"]))
+        self.assertTrue(admin_pin.check_pin(self.database, self.admin, "1357"))
+        saved = self.database.select_one("SELECT pin_hash FROM admins WHERE user_id = ?", (self.admin["id"],))[0]
+        self.assertIn("$", saved)
+        self.assertFalse(admin_pin.check_pin(self.database, self.admin, "7531"))
+
+    def test_easy_pin(self):
+        for pin in ["0000", "1111", "1234", "6789", "9876", "3210"]:
+            self.assertTrue(admin_pin.is_easy_pin(pin), pin)
+        for pin in ["2580", "1357", "1235", "0912"]:
+            self.assertFalse(admin_pin.is_easy_pin(pin), pin)
+
+    def test_pin_lock_after_three_mistakes(self):
+        admin_pin.mistake_counts.clear()
+        admin_pin.locked_until.clear()
+        self.assertFalse(admin_pin.count_mistake(self.admin, now=100))
+        self.assertFalse(admin_pin.count_mistake(self.admin, now=101))
+        self.assertTrue(admin_pin.count_mistake(self.admin, now=102))    # 3 回目で入れなくなる
+        with self.assertRaises(RentalError):
+            admin_pin.check_locked(self.admin, now=102 + 60)              # 1 分後もだめ
+        admin_pin.check_locked(self.admin, now=102 + admin_pin.LOCK_SECONDS + 1)   # 5 分たてば入れる
 
     def test_error_test_happens_once(self):
         class FakeLock:
@@ -424,6 +461,53 @@ class AddonTest(unittest.TestCase):
         self.borrow(self.mori, 30)
         self.assertFalse(buzzer.is_overdue(self.database, NOW + timedelta(minutes=29)))
         self.assertTrue(buzzer.is_overdue(self.database, NOW + timedelta(minutes=31)))
+
+
+    # ---- 12/1 に足したもの ----
+
+    def test_admin_fix_return(self):
+        with self.assertRaises(RentalError):
+            admin_fix.fix_return(self.database, self.admin, now=NOW)   # 貸出中でなければ直せない
+        self.borrow(self.mori, 30)
+        admin_fix.fix_return(self.database, self.admin, now=NOW + timedelta(minutes=5))
+        self.assertIsNone(self.database.current_rental())
+        rental = self.database.list_rentals()[0]
+        self.assertEqual(rental["returner_name"], self.admin["name"])   # 返した人は直した管理者
+        last = self.database.select_one("SELECT * FROM logs ORDER BY id DESC LIMIT 1")
+        self.assertEqual(last["note"], admin_fix.FIX_NOTE)
+        self.assertEqual(self.database.select_one("SELECT COUNT(*) FROM logs WHERE step = '解錠' AND action = '返却'")[0], 0)
+
+    def test_admin_log(self):
+        admin_log.add(self.database, self.admin, "利用者を登録", "1000003 TEST", now=NOW)
+        admin_log.add(self.database, self.admin, "アプリを終了", now=NOW + timedelta(minutes=1))
+        rows = admin_log.list_recent(self.database)
+        self.assertEqual([r["action"] for r in rows], ["アプリを終了", "利用者を登録"])   # 新しい順
+        self.assertEqual(rows[0]["admin_name"], self.admin["name"])
+        from openpyxl import load_workbook
+        path = export.export_to_excel(self.database, Path(self.folder) / "exports", "t.xlsx")
+        self.assertEqual(load_workbook(path)["管理の記録"].max_row, 3)
+
+    def test_registration_request(self):
+        registration_request.add_request(self.database, "ab:cd:01", "１０００００９", "NEW PERSON", "SOUMU", now=NOW)
+        self.assertEqual(registration_request.count_waiting(self.database), 1)
+        with self.assertRaises(RentalError):   # 同じ社員証で 2 回は申請できない
+            registration_request.add_request(self.database, "ABCD01", "1000010", "X", now=NOW)
+        with self.assertRaises(RentalError):   # 登録済みの社員番号
+            registration_request.add_request(self.database, "EEEE", self.mori["employee_number"], "X", now=NOW)
+        with self.assertRaises(RentalError):   # 登録済みの社員証
+            registration_request.add_request(self.database, self.mori["card_id"], "1000011", "X", now=NOW)
+        request = registration_request.list_waiting(self.database)[0]
+        self.assertEqual(request["employee_number"], "1000009")   # 全角でも 7 桁の半角になる
+        registration_request.approve(self.database, request, self.admin, now=NOW)
+        user = self.database.find_user_by_card("ABCD01")
+        self.assertEqual(user["name"], "NEW PERSON")
+        self.assertEqual(user_info.department_of(user), "SOUMU")
+        self.assertEqual(registration_request.count_waiting(self.database), 0)
+
+        registration_request.add_request(self.database, "FFFF", "1000012", "NO", now=NOW)
+        registration_request.reject(self.database, registration_request.list_waiting(self.database)[0], self.admin, now=NOW)
+        self.assertIsNone(self.database.find_user_by_card("FFFF"))
+        self.assertEqual(registration_request.count_waiting(self.database), 0)
 
 
 if __name__ == "__main__":
