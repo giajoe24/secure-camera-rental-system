@@ -822,7 +822,7 @@ class RentalStateScreen(AdminScreen):
         make_label(self.content_area, f"貸出 {format_date_time(parse_time(rental['time']))}   "
                                       f"返却予定 {format_date_time(parse_time(rental['due_at']))}",
                    color=SUB_TEXT_COLOR).pack(anchor="w", pady=(6, 12))
-        make_label(self.content_area, "鍵が棚に戻っているのに貸出中のままのとき、「返却済みにする」を押します。\n"
+        make_label(self.content_area, "カメラが棚に戻っているのに貸出中のままのとき、「返却済みにする」を押します。\n"
                                       "ロックは開けません。記録には、管理者が直したことが残ります。", 17).pack(anchor="w")
         self.fix_button = self.add_right_button("返却済みにする", self.press_fix)
         self.fix_button.configure(width=240)

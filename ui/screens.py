@@ -416,15 +416,16 @@ class UnlockScreen(Screen):
         self.start_time = time.monotonic()
         self.open_time = None
 
+        # 鍵は、棚を開けてカメラを出し入れするときだけ使い、すぐ戻す(鍵を持ったまま使い続けない。依頼内容より)
         item = config.ITEM_NAME
+        key = config.KEY_NAME
         if action == BORROW:
             self.show_steps(BORROW_STEPS, 3)
-            self.what_to_do = f"{item}を取り出して、ロックを閉めてください。"
-            self.reminder = f"{item}は持ち歩かず、使い終わったらすぐに返してください。"
+            self.what_to_do = f"{key}で棚を開けて{item}を出したら、{key}を戻してロックを閉めてください。"
         else:
             self.show_steps(RETURN_STEPS, 2)
-            self.what_to_do = f"{item}を中に戻して、ロックを閉めてください。"
-            self.reminder = f"{item}を持ったままロックを閉めないよう、中に置いたか確かめてください。"
+            self.what_to_do = f"{key}で棚を開けて{item}をしまったら、{key}を戻してロックを閉めてください。"
+        self.reminder = f"{key}は持ち歩かず、すぐ戻してください。"
 
         self.footer.pack_forget()   # ここでは押すボタンがない
 

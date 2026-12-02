@@ -8,7 +8,8 @@ LOG_PATH = BASE_DIR / "logs" / "camera_rental.log"
 EXPORT_DIR = BASE_DIR / "exports"   # Excel の保存先
 
 CAMERA_NAME = "セキュアカメラ"
-ITEM_NAME = "鍵"        # 貸し出すもの(カメラが入った棚の鍵)。画面の「○○を借りる」「○○を取り出して」に使う
+ITEM_NAME = "カメラ"    # 借りるもの。ホームの「○○を借りる」「○○を返す」などに使う
+KEY_NAME = "鍵"         # 棚を開ける鍵。取り出し・しまうときだけ使い、すぐ戻す(依頼内容より)
 
 # 貸出時間の選択肢(分)
 RENTAL_MINUTES = [15, 30, 60, 120, 240, 480]
