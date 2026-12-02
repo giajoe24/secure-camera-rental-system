@@ -67,6 +67,12 @@ USE_BUZZER = True            # ブザー(buzzer.py)。他励式の圧電ブザ�
 BUZZER_GPIO_PIN = 17         # GPIO17 → 1kΩ → ブザー → GND
 BUZZER_HZ = 4000             # 鳴らす高さ。ブザーの共振周波数にすると一番大きい(check_buzzer.py で聞き比べる)
 BUZZER_VOLUME = "大"         # 大 / 中 / 小。PWM の ON の割合(デューティー比)で変える
+# PC に記録を渡す(lan_share.py)。LAN ケーブルで PC と直接つなぐ
+# ラズパイの有線 LAN のアドレスは固定にしておく(docs/プログラム解説.md 15-21)。169.254.〜 は、
+# Windows がケーブルを直接つないだときに自分で付けるアドレスと同じ範囲なので、PC 側の設定がいらない
+LAN_ADDRESS = "169.254.10.10"
+LAN_SHARE_PORT = 8000
+
 BUZZER_ON_CARD = True        # 社員証を読んだら ピッ
 BUZZER_OVERDUE_EVERY_SECONDS = 60   # 期限切れのとき、何秒ごとに ピッピッ と鳴らすか
 

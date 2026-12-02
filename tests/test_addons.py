@@ -510,5 +510,30 @@ class AddonTest(unittest.TestCase):
         self.assertEqual(registration_request.count_waiting(self.database), 0)
 
 
+    def test_lan_share_page(self):
+        import urllib.error
+        import urllib.request
+        from features import lan_share
+        folder = Path(self.folder) / "exports"
+        export.export_to_excel(self.database, folder, "rental_log.xlsx")
+        (folder / "secret.txt").write_text("見せない", encoding="utf-8")
+        server = lan_share.start_server(folder, 0, "1234")   # ポート 0 = 空いているポートを使う
+        base = f"http://127.0.0.1:{server.server_address[1]}"
+        try:
+            self.assertIn("4 桁", urllib.request.urlopen(base + "/").read().decode("utf-8"))
+            with self.assertRaises(urllib.error.HTTPError):          # 番号がちがう
+                urllib.request.urlopen(base + "/files?code=0000")
+            page = urllib.request.urlopen(base + "/files?code=1234").read().decode("utf-8")
+            self.assertIn("rental_log.xlsx", page)
+            self.assertNotIn("secret.txt", page)                     # Excel・CSV 以外は出さない
+            data = urllib.request.urlopen(base + "/download/rental_log.xlsx?code=1234").read()
+            self.assertEqual(data[:2], b"PK")                        # xlsx(zip)の中身
+            for bad in ["secret.txt", "..%2Fdata%2Fx.sqlite3", "rental_log.xlsx?code=0000"]:
+                with self.assertRaises(urllib.error.HTTPError):
+                    urllib.request.urlopen(base + "/download/" + bad + ("" if "code" in bad else "?code=1234"))
+        finally:
+            lan_share.stop_server(server)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -15,6 +15,7 @@ import customtkinter
 from features import admin_fix
 from features import admin_log
 from features import admin_pin
+from features import lan_share
 from features import registration_request
 import config
 from features import events
@@ -184,6 +185,7 @@ class AdminMenuScreen(AdminScreen):
             ("貸出の履歴", lambda: app.show(HistoryScreen)),
             ("できごとの記録", lambda: app.show(EventsScreen)),
             ("管理の記録", lambda: app.show(AdminLogScreen)),
+            ("PC に渡す", lambda: app.show(lan_share.LanShareScreen, back=back_to_menu)),
         ]
         for i, (text, command) in enumerate(menu):
             button = make_sub_button(buttons, text, command)
