@@ -48,17 +48,14 @@ class GpioLock:
             raise LockError(self.error)
 
         try:
-            for i in range(config.UNLOCK_PULSE_COUNT):
-                if i > 0:
-                    time.sleep(config.UNLOCK_PULSE_OFF_SECONDS)
-                self.device.on()
-                time.sleep(config.UNLOCK_PULSE_ON_SECONDS)
-                self.device.off()
+            self.device.on()
+            time.sleep(config.UNLOCK_PULSE_ON_SECONDS)
+            self.device.off()
         except Exception as e:
             self.device.off()
             raise LockError(str(e))
 
-        log.info("解錠パルスを %s 回出しました", config.UNLOCK_PULSE_COUNT)
+        log.info("解錠パルスを出しました")
 
     def close(self):
         if self.device is not None:

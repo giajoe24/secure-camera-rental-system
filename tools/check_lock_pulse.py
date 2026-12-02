@@ -5,7 +5,7 @@ import time
 
 import config
 
-print(f"GPIO{config.LOCK_GPIO_PIN} に ON {config.UNLOCK_PULSE_ON_SECONDS * 1000}ms × {config.UNLOCK_PULSE_COUNT} 回を出します。")
+print(f"GPIO{config.LOCK_GPIO_PIN} に ON {config.UNLOCK_PULSE_ON_SECONDS * 1000}ms のパルスを 1 回出します。")
 if input("よければ y を入力: ").strip() != "y":
     raise SystemExit
 
@@ -17,13 +17,9 @@ except Exception as e:
     raise SystemExit(1)
 
 try:
-    for i in range(config.UNLOCK_PULSE_COUNT):
-        if i > 0:
-            time.sleep(config.UNLOCK_PULSE_OFF_SECONDS)
-        output.on()
-        time.sleep(config.UNLOCK_PULSE_ON_SECONDS)
-        output.off()
-        print(f"{i + 1} 回目")
+    output.on()
+    time.sleep(config.UNLOCK_PULSE_ON_SECONDS)
+    output.off()
 finally:
     output.off()
     output.close()

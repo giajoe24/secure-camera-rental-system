@@ -1,3 +1,4 @@
 -r requirements.txt
 gpiozero>=2.0
+lgpio              # gpiozero が新しいラズパイ OS で GPIO を動かすのに使う
 nfcpy==1.0.4

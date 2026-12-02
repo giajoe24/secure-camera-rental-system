@@ -173,4 +173,4 @@ class TestWindow(customtkinter.CTkToplevel):
             self.shown_users = users
             self.show_cards()
 
-        self.after(100, self.update_panel)   # ピッ(0.12 秒)も見えるように、0.1 秒ごと
+        self.after(100, self.update_panel)   # ピッ(0.25 秒)も見えるように、0.1 秒ごと

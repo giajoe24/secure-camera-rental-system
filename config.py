@@ -18,9 +18,7 @@ LOCK_GPIO_PIN = 18        # BCM 番号
 LOCK_ACTIVE_HIGH = True   # Low で動くリレーなら False
 
 # 解錠パルス(実機では 2ms で外れたので 5ms にしている)
-UNLOCK_PULSE_COUNT = 1
 UNLOCK_PULSE_ON_SECONDS = 0.005
-UNLOCK_PULSE_OFF_SECONDS = 0.2    # 2回以上出すときの間隔
 
 # LE-53 のマイクロスイッチ(COM → GND、NO → この GPIO、外付け 10kΩ でプルアップ)
 LOCK_SWITCH_GPIO_PIN = 23
@@ -68,6 +66,7 @@ EXPORT_KEEP_DAYS = 31        # exports/ の日時入りファイルを何日残�
 USE_BUZZER = True            # ブザー(buzzer.py)。他励式の圧電ブザー
 BUZZER_GPIO_PIN = 17         # GPIO17 → 1kΩ → ブザー → GND
 BUZZER_HZ = 4000             # 鳴らす高さ。ブザーの共振周波数にすると一番大きい(check_buzzer.py で聞き比べる)
+BUZZER_VOLUME = "大"         # 大 / 中 / 小。PWM の ON の割合(デューティー比)で変える
 BUZZER_ON_CARD = True        # 社員証を読んだら ピッ
 BUZZER_OVERDUE_EVERY_SECONDS = 60   # 期限切れのとき、何秒ごとに ピッピッ と鳴らすか
 

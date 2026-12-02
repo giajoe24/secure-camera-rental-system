@@ -16,8 +16,12 @@ from core.db import parse_time
 
 log = logging.getLogger(__name__)
 
-BEEP_MS = 120          # ピッ 1 回の長さ
-BEEP_GAP_MS = 250      # ピッピッ の間隔(鳴り始めから次の鳴り始めまで)
+BEEP_MS = 250          # ピッ 1 回の長さ(短すぎると気づかないので 0.25 秒)
+BEEP_GAP_MS = 400      # ピッピッ の間隔(鳴り始めから次の鳴り始めまで)
+
+# 音量。圧電ブザーは PWM の ON の割合(デューティー比)が 50% のとき一番大きく、減らすと小さくなる。
+# 50% より大きくしても大きくはならない(ON と OFF の差が一番大きいのが 50%)
+VOLUME_DUTY = {"大": 0.5, "中": 0.15, "小": 0.03}
 ALARM_ON_MS = 500      # 鳴り続けるときの ピー の長さ
 ALARM_OFF_MS = 500     # 鳴り続けるときの 休み
 
@@ -34,7 +38,7 @@ class GpioBuzzer:
 
     def on(self):
         if self.device is not None:
-            self.device.value = 0.5   # ON と OFF を半分ずつ(いちばん大きく鳴る)
+            self.device.value = VOLUME_DUTY.get(config.BUZZER_VOLUME, 0.5)
 
     def off(self):
         if self.device is not None:
