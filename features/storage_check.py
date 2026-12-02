@@ -9,7 +9,7 @@ import shutil
 import time
 
 import config
-import events
+from features import events
 
 log = logging.getLogger(__name__)
 

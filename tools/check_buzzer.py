@@ -1,5 +1,5 @@
 # ブザーが鳴るか、どの高さが一番大きいかを試す(main.py は止めてから使う)
-#   python check_buzzer.py
+#   python -m tools.check_buzzer(フォルダ secure-camera-rental-system の中で)
 # 2000Hz から 4500Hz まで、順に 1 秒ずつ鳴らす。一番大きく聞こえた高さを config.py の BUZZER_HZ に入れる。
 
 import time

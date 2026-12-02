@@ -1,26 +1,27 @@
-# 起動
+# 起動(本番)
 #   python main.py
+# 本物のカードリーダー・ロック・ブザーを使う。PC で試すとき・エラーを試すときは tools/dev.py:
+#   python -m tools.dev            PC で試す(機器の代わりのウィンドウが出る)
+#   python -m tools.dev --hardware 実機で、「エラーを試す」ウィンドウを出して動かす
 
 import logging
 from logging.handlers import RotatingFileHandler
 
-import admin_log
-import admin_pin
-import admin_screen
-import backup
-import buzzer
 import config
-import error_test
-import events
-import export
-import pc_test
-import registration_request
-import storage_check
-import user_info
-from card_reader import NfcCardReader
-from db import Database
-from gui import App
-from lock import GpioLock
+from core import export
+from core.card_reader import NfcCardReader
+from core.db import Database
+from core.lock import GpioLock
+from features import admin_log
+from features import admin_pin
+from features import admin_screen
+from features import backup
+from features import buzzer
+from features import events
+from features import registration_request
+from features import storage_check
+from features import user_info
+from ui.gui import App
 
 
 def setup_log():
@@ -35,10 +36,8 @@ def setup_log():
     )
 
 
-def main():
-    setup_log()
-    logging.info("起動")
-
+def prepare_database():
+    # DB を開いて、テーブルと列をそろえる(ないものだけ作る)
     database = Database(config.DB_PATH)
     database.create_tables()
     admin_screen.create_admin_table(database)
@@ -53,42 +52,20 @@ def main():
     if unfinished is not None:
         logging.warning("途中で止まっていた%sを取り消しました", unfinished["action"])
     export.update_excel(database)
+    return database
 
-    if config.USE_HARDWARE:
-        card_reader = NfcCardReader(config.CARD_READER_PATH, config.CARD_TARGETS)
-        lock = GpioLock(config.LOCK_GPIO_PIN, config.LOCK_ACTIVE_HIGH, config.LOCK_SWITCH_GPIO_PIN)
-    else:
-        # PC で試すとき:機器の代わりを使い、操作用のテストウィンドウを出す
-        card_reader = pc_test.PcCardReader()
-        lock = pc_test.PcLock()
 
-    # 追加機能: エラーを試す(本物の手前に、試す用の入口をはさむ)
-    app_card_reader = card_reader
-    app_lock = lock
-    if config.USE_ERROR_TEST:
-        app_card_reader, app_lock = error_test.install(database, card_reader, lock)
+def run_app(database, card_reader, lock, buzzer_device, before_start=None):
+    # 画面を作って動かす。本番(下の main)と tools/dev.py の両方から呼ぶ
+    # before_start: 画面を作ったあと、動かす前にすること(dev.py がテスト用ウィンドウを出すのに使う)
+    app = App(database, card_reader, lock)
 
-    app = App(database, app_card_reader, app_lock)
-
-    # 追加機能: ブザー
-    if config.USE_BUZZER:
-        if config.USE_HARDWARE:
-            app.buzzer = buzzer.GpioBuzzer(config.BUZZER_GPIO_PIN, config.BUZZER_HZ)
-        else:
-            app.buzzer = pc_test.PcBuzzer()
+    # 追加機能: ブザー(期限切れのときに鳴らす)
+    app.buzzer = buzzer_device
+    if buzzer_device is not None:
         buzzer.start_overdue_beep(app)
 
-    if not config.USE_HARDWARE:
-        pc_test.TestWindow(app, card_reader, lock)
-
-    # 追加機能: エラーを試すウィンドウ(PC ではテスト用ウィンドウの下、実機では右上)
-    if config.USE_ERROR_TEST:
-        if config.USE_HARDWARE:
-            error_test.ErrorTestWindow(app, "280x420-0+0")
-        else:
-            error_test.ErrorTestWindow(app, "280x420+1170+0")
-
-    # 追加機能: DB のバックアップ
+    # 追加機能: DB のバックアップ(1 日 1 回)
     backup.start_daily_backup(app)
 
     # 追加機能: 期限切れをできごとに記録(1 分ごと)
@@ -97,12 +74,29 @@ def main():
     # 追加機能: 容量と DB の見張り(1 時間ごと)
     storage_check.start_watch(app)
 
+    if before_start is not None:
+        before_start(app)
+
     try:
         app.mainloop()
     finally:
         lock.close()  # 終わるときは必ず GPIO を OFF にする
         if app.buzzer is not None:
             app.buzzer.close()
+
+
+def main():
+    setup_log()
+    logging.info("起動")
+    database = prepare_database()
+
+    card_reader = NfcCardReader(config.CARD_READER_PATH, config.CARD_TARGETS)
+    lock = GpioLock(config.LOCK_GPIO_PIN, config.LOCK_ACTIVE_HIGH, config.LOCK_SWITCH_GPIO_PIN)
+    buzzer_device = None
+    if config.USE_BUZZER:
+        buzzer_device = buzzer.GpioBuzzer(config.BUZZER_GPIO_PIN, config.BUZZER_HZ)
+
+    run_app(database, card_reader, lock, buzzer_device)
 
 
 if __name__ == "__main__":

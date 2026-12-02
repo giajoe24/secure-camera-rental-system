@@ -6,7 +6,7 @@
 
 import customtkinter
 
-from gui_parts import (BORDER_COLOR, SUB_TEXT_COLOR, TEXT_COLOR, WHITE, make_font, make_label, make_main_button,
+from ui.gui_parts import (BORDER_COLOR, SUB_TEXT_COLOR, TEXT_COLOR, WHITE, make_font, make_label, make_main_button,
                        make_sub_button)
 
 TEXT_ROWS = ["1234567890", "QWERTYUIOP", "ASDFGHJKL-", "ZXCVBNM.,"]

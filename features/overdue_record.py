@@ -4,8 +4,8 @@
 
 from datetime import datetime
 
-from db import minutes_past, parse_time
-from gui_parts import YELLOW_TAG, make_label
+from core.db import minutes_past, parse_time
+from ui.gui_parts import YELLOW_TAG, make_label
 
 
 def late_minutes_of(rental):

@@ -6,8 +6,8 @@
 import tkinter
 from datetime import datetime
 
-from db import minutes_past, parse_time
-from gui_parts import WHITE, YELLOW_TAG, format_minutes, make_label, make_tag
+from core.db import minutes_past, parse_time
+from ui.gui_parts import WHITE, YELLOW_TAG, format_minutes, make_label, make_tag
 
 
 def show_on_home(home, rental):

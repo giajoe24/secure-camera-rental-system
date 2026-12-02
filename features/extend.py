@@ -8,10 +8,10 @@ from datetime import datetime, timedelta
 import customtkinter
 
 import config
-import export
-import user_info
-from db import DONE, RentalError, parse_time
-from gui_parts import (GREEN_TAG, SCREEN_PADDING, SUB_TEXT_COLOR, TEXT_COLOR, Screen, disable_button, enable_main_button,
+from core import export
+from features import user_info
+from core.db import DONE, RentalError, parse_time
+from ui.gui_parts import (GREEN_TAG, SCREEN_PADDING, SUB_TEXT_COLOR, TEXT_COLOR, Screen, disable_button, enable_main_button,
                        format_date_time, format_minutes, make_font, make_label, make_sub_button, make_tag,
                        show_as_selected)
 

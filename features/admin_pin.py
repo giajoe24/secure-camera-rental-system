@@ -16,10 +16,10 @@ import time
 import customtkinter
 
 import config
-import events
-from db import RentalError
-from gui_parts import ERROR_TEXT_COLOR, SUB_TEXT_COLOR, TEXT_COLOR, Screen, make_font, make_label
-from keyboard import DELETE_ALL, DELETE_ONE, NumberPad
+from features import events
+from core.db import RentalError
+from ui.gui_parts import ERROR_TEXT_COLOR, SUB_TEXT_COLOR, TEXT_COLOR, Screen, make_font, make_label
+from ui.keyboard import DELETE_ALL, DELETE_ONE, NumberPad
 
 log = logging.getLogger(__name__)
 

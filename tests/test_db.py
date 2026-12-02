@@ -7,7 +7,7 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from db import BORROW, CANCEL, DONE, RETURN, UNLOCK, Database, RentalError, check_employee_number
+from core.db import BORROW, CANCEL, DONE, RETURN, UNLOCK, Database, RentalError, check_employee_number
 
 NOW = datetime(2026, 11, 20, 10, 0, 0)
 

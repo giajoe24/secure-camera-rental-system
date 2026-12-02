@@ -14,10 +14,10 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 import config
-import admin_log
-import events
-import overdue_record
-from db import minutes_past, parse_time
+from features import admin_log
+from features import events
+from features import overdue_record
+from core.db import minutes_past, parse_time
 
 log = logging.getLogger(__name__)
 

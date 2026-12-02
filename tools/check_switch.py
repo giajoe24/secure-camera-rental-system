@@ -1,5 +1,5 @@
 # LE-53 のマイクロスイッチの確認(Ctrl+C で終了)
-#   python check_switch.py
+#   python -m tools.check_switch(フォルダ secure-camera-rental-system の中で)
 # つなぎ方: COM → GND、NO → GPIO(外付け 10kΩ で 3.3V にプルアップ)。施錠中だけ導通する。
 
 import time

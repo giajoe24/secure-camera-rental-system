@@ -5,10 +5,10 @@
 
 import logging
 
-import buzzer
+from features import buzzer
 import config
-import events
-from gui_parts import RED_TAG, SUB_TEXT_COLOR, Screen, make_label, make_tag
+from features import events
+from ui.gui_parts import RED_TAG, SUB_TEXT_COLOR, Screen, make_label, make_tag
 
 log = logging.getLogger(__name__)
 

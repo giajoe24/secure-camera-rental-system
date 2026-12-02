@@ -10,13 +10,13 @@ from datetime import datetime
 import customtkinter
 
 import config
-import events
-import forced_open
-from card_reader import CardReaderError
-from db import RentalError
-from gui_parts import BRAND_RED, SCREEN_PADDING, SUB_TEXT_COLOR, WHITE, format_date_time, make_label, make_line
-from lock import LockError
-from screens import HomeScreen, MessageScreen, ScanScreen
+from features import events
+from features import forced_open
+from core.card_reader import CardReaderError
+from core.db import RentalError
+from ui.gui_parts import BRAND_RED, SCREEN_PADDING, SUB_TEXT_COLOR, WHITE, format_date_time, make_label, make_line
+from core.lock import LockError
+from ui.screens import HomeScreen, MessageScreen, ScanScreen
 
 log = logging.getLogger(__name__)
 

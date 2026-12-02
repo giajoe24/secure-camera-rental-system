@@ -1,5 +1,5 @@
 # 電磁ロックをパルスで外せるか試す(パルスは config.py の UNLOCK_PULSE_...)
-#   python check_lock_pulse.py
+#   python -m tools.check_lock_pulse(フォルダ secure-camera-rental-system の中で)
 
 import time
 

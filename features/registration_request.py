@@ -2,6 +2,7 @@
 # 登録されていない社員証をかざすと、エラー画面に「利用登録を申請する」が出る。
 # 本人が社員番号・氏名・部署を入れて申請し、管理者が管理メニューの「登録の申請」で承認すると使えるようになる。
 # 管理者がいなくても申請だけはできるので、管理者は空いたときにまとめて承認できる。
+# 本人かどうかは、承認するときに管理者が本人と会って、顔と社員証を見比べて確かめる(運用で決める)。
 #
 # requests テーブル
 #   status: 待ち / 承認 / 却下(行は消さず、決めたら status を変える)
@@ -11,13 +12,13 @@ from datetime import datetime
 
 import customtkinter
 
-import admin_log
+from features import admin_log
 import config
-import user_info
-from db import EMPLOYEE_NUMBER_DIGITS, TIME_FORMAT, RentalError, check_employee_number, normalize_card_id
-from gui_parts import (ERROR_TEXT_COLOR, GREEN_TAG, SUB_TEXT_COLOR, Screen, enable_drag_scroll, make_font, make_label,
+from features import user_info
+from core.db import EMPLOYEE_NUMBER_DIGITS, TIME_FORMAT, RentalError, check_employee_number, normalize_card_id
+from ui.gui_parts import (ERROR_TEXT_COLOR, GREEN_TAG, SUB_TEXT_COLOR, Screen, enable_drag_scroll, make_font, make_label,
                        make_main_button, make_sub_button, make_tag)
-from keyboard import TextField
+from ui.keyboard import TextField
 
 log = logging.getLogger(__name__)
 
@@ -158,7 +159,8 @@ class RequestListScreen(Screen):
     def __init__(self, app, back, message=None):
         super().__init__(app)
         self.back = back
-        self.show_title("登録の申請", message or "内容を確かめて、承認か却下を押してください。")
+        # 本人かどうかは、管理者が会って確かめる(画面では確かめられないので、運用で決めている)
+        self.show_title("登録の申請", message or "本人と会って、顔と社員証を確かめてから承認してください。")
         self.add_left_button("◀ メニュー", lambda: back(app))
 
         requests = list_waiting(app.database)

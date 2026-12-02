@@ -1,7 +1,6 @@
-# 追加機能: エラーを試す(config.USE_ERROR_TEST)
+# エラーを試す(python -m tools.dev のとき使う。本番版には入れない)
 # 本体とは別の小さいウィンドウ(ErrorTestWindow)で選ぶと、次の操作で 1 回だけ、わざとエラーを起こす。
 # 実機でも PC でも使える。エラーの画面の確認や、お客さんへの説明に使う。
-# (本番で使わないときは config.USE_ERROR_TEST = False にする)
 #
 #   カードリーダーの故障  次に社員証を読むとき        → 「社員証を読み取れませんでした」
 #   記録の失敗            次の「借りる」「返す」      → 「記録できませんでした」(ロックは開かない)
@@ -10,7 +9,7 @@
 #   容量不足              すぐ                        → ホームに警告、できごとに記録
 #   ブザー                すぐ                        → ピッピッ
 #
-# しくみ: 本物のカードリーダー・ロック・DB の手前に「試す用」の入口をはさむ(main.py の install)。
+# しくみ: 本物のカードリーダー・ロック・DB との間に「試す用」の部品をはさむ(dev.py が install を呼ぶ)。
 # waiting に入っているエラーがあれば、本物を呼ぶ代わりにエラーを起こす。
 
 import logging
@@ -18,12 +17,12 @@ import sqlite3
 
 import customtkinter
 
-import buzzer
-import events
-import storage_check
-from card_reader import CardReaderError
-from gui_parts import BLUE, SUB_TEXT_COLOR, make_label, make_sub_button
-from lock import LockError
+from features import buzzer
+from features import events
+from features import storage_check
+from core.card_reader import CardReaderError
+from ui.gui_parts import BLUE, SUB_TEXT_COLOR, make_label, make_sub_button
+from core.lock import LockError
 
 log = logging.getLogger(__name__)
 
@@ -78,7 +77,7 @@ class TestLock:
 
 
 def install(database, card_reader, lock):
-    # main.py から呼ぶ。試す用の入口をはさんだカードリーダーとロックを返す
+    # dev.py から呼ぶ。試す用の部品をはさんだカードリーダーとロックを返す
     real_start = database.start
 
     def start(*args, **kwargs):

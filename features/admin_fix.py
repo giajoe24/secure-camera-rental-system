@@ -5,7 +5,7 @@
 
 from datetime import datetime
 
-from db import DONE, RETURN, RentalError
+from core.db import DONE, RETURN, RentalError
 
 FIX_NOTE = "管理者が返却済みにした(ロックは開けていない)"
 

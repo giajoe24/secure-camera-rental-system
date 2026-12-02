@@ -6,7 +6,7 @@
 
 import logging
 
-from db import RentalError
+from core.db import RentalError
 
 log = logging.getLogger(__name__)
 

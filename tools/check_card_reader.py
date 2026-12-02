@@ -1,10 +1,10 @@
 # RC-S380 だけの確認。かざすとカードIDを表示する(Ctrl+C で終了)
-#   python check_card_reader.py
+#   python -m tools.check_card_reader(フォルダ secure-camera-rental-system の中で)
 
 import threading
 
 import config
-from card_reader import CardReaderError, NfcCardReader
+from core.card_reader import CardReaderError, NfcCardReader
 
 card_reader = NfcCardReader(config.CARD_READER_PATH, config.CARD_TARGETS)
 never_cancel = threading.Event()

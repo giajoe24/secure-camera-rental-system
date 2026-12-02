@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 import customtkinter
 
 import config
-from gui_parts import (SUB_TEXT_COLOR, TEXT_COLOR, Screen, disable_button, enable_main_button, format_date_time,
+from ui.gui_parts import (SUB_TEXT_COLOR, TEXT_COLOR, Screen, disable_button, enable_main_button, format_date_time,
                        make_label, make_sub_button)
 
 WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"]

@@ -10,7 +10,7 @@
 import logging
 from datetime import datetime
 
-from db import TIME_FORMAT, parse_time
+from core.db import TIME_FORMAT, parse_time
 
 log = logging.getLogger(__name__)
 

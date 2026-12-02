@@ -1,4 +1,4 @@
-# PC で試すための代わりの機器(config.USE_HARDWARE = False のとき main.py が使う)
+# PC で試すための代わりの機器(python -m tools.dev のとき使う。本番版には入れない)
 #   PcCardReader : 社員証の代わり。テスト用ウィンドウのボタンで「かざした」ことにする
 #   PcLock       : 電磁ロックとスイッチの代わり。テスト用ウィンドウのボタンでロックを開け閉めする
 #   PcBuzzer     : ブザーの代わり。鳴っている間、テスト用ウィンドウに「♪ 鳴っている」と出す
@@ -12,7 +12,7 @@ import tkinter
 import customtkinter
 
 
-from gui_parts import SUB_TEXT_COLOR, make_font, make_label, make_sub_button
+from ui.gui_parts import SUB_TEXT_COLOR, make_font, make_label, make_sub_button
 
 log = logging.getLogger(__name__)
 

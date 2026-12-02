@@ -12,7 +12,7 @@ import logging
 from datetime import datetime
 
 import config
-from db import parse_time
+from core.db import parse_time
 
 log = logging.getLogger(__name__)
 

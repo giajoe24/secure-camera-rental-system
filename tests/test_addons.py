@@ -9,22 +9,22 @@ import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
 
-import admin_fix
-import admin_log
-import admin_pin
-import admin_screen
-import buzzer
+from features import admin_fix
+from features import admin_log
+from features import admin_pin
+from features import admin_screen
+from features import buzzer
 import config
-import error_test
-import registration_request
-import events
-import export
-import extend
-import long_rental
-import storage_check
-import user_info
-import overdue_record
-from db import BORROW, RETURN, Database, RentalError, minutes_past
+from tools import error_test
+from features import registration_request
+from features import events
+from core import export
+from features import extend
+from features import long_rental
+from features import storage_check
+from features import user_info
+from features import overdue_record
+from core.db import BORROW, RETURN, Database, RentalError, minutes_past
 
 NOW = datetime(2026, 11, 20, 10, 0, 0)
 

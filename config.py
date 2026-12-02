@@ -7,9 +7,6 @@ DB_PATH = BASE_DIR / "data" / "camera_rental.sqlite3"
 LOG_PATH = BASE_DIR / "logs" / "camera_rental.log"
 EXPORT_DIR = BASE_DIR / "exports"   # Excel の保存先
 
-# ---- 動かし方 ----
-USE_HARDWARE = True     # False にすると PC で試せる(社員証とロックはテスト用ウィンドウのボタンで代わりにする)
-
 CAMERA_NAME = "セキュアカメラ"
 ITEM_NAME = "鍵"        # 貸し出すもの(カメラが入った棚の鍵)。画面の「○○を借りる」「○○を取り出して」に使う
 
@@ -47,7 +44,7 @@ LOG_FILE_BYTES = 1_000_000
 LOG_FILE_COUNT = 5
 
 # ---- 追加機能の設定 ----
-# ブザー・暗証番号・エラーを試す は、使わないとき False にできる
+# ブザー・暗証番号は、使わないとき False にできる
 
 # 日をまたぐ貸出(出張など)(long_rental.py)
 LONG_RENTAL_MAX_DAYS = 31    # 何日先まで借りられるか
@@ -74,13 +71,3 @@ BUZZER_HZ = 4000             # 鳴らす高さ。ブザーの共振周波数に�
 BUZZER_ON_CARD = True        # 社員証を読んだら ピッ
 BUZZER_OVERDUE_EVERY_SECONDS = 60   # 期限切れのとき、何秒ごとに ピッピッ と鳴らすか
 
-USE_ERROR_TEST = True        # 「エラーを試す」(error_test.py)。本番で使わないなら False
-
-# PC で試すときの待ち時間(30 秒・60 秒待たなくても、取り消しと警告を試せるように)
-PC_UNLOCK_WAIT_SECONDS = 5
-PC_UNLOCKED_WARN_SECONDS = 10
-
-if not USE_HARDWARE:
-    FULLSCREEN = False   # PC ではウィンドウで出す
-    UNLOCK_WAIT_SECONDS = PC_UNLOCK_WAIT_SECONDS
-    UNLOCKED_WARN_SECONDS = PC_UNLOCKED_WARN_SECONDS

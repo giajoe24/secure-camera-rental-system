@@ -12,20 +12,20 @@ from datetime import datetime, timedelta
 
 import customtkinter
 
-import admin_fix
-import admin_log
-import admin_pin
-import registration_request
+from features import admin_fix
+from features import admin_log
+from features import admin_pin
+from features import registration_request
 import config
-import events
-import export
-import overdue_record
-import user_info
-from db import EMPLOYEE_NUMBER_DIGITS, RentalError, check_employee_number, normalize_card_id, parse_time
-from gui_parts import (BLUE, BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, WHITE, YELLOW_TAG,
+from features import events
+from core import export
+from features import overdue_record
+from features import user_info
+from core.db import EMPLOYEE_NUMBER_DIGITS, RentalError, check_employee_number, normalize_card_id, parse_time
+from ui.gui_parts import (BLUE, BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, WHITE, YELLOW_TAG,
                        Screen, disable_button, enable_drag_scroll, format_date_time, make_font, make_label, make_line,
                        make_sub_button, make_tag, show_as_selected)
-from keyboard import TextField
+from ui.keyboard import TextField
 
 log = logging.getLogger(__name__)
 

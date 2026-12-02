@@ -11,20 +11,20 @@ from datetime import datetime, timedelta
 
 import customtkinter
 
-import admin_screen
-import buzzer
+from features import admin_screen
+from features import buzzer
 import config
-import events
-import export
-import extend
-import long_rental
-import storage_check
-import user_info
-import overdue_display
-import overdue_record
-import registration_request
-from db import BORROW, RETURN, RentalError, parse_time
-from gui_parts import (BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, WHITE,
+from features import events
+from core import export
+from features import extend
+from features import long_rental
+from features import storage_check
+from features import user_info
+from features import overdue_display
+from features import overdue_record
+from features import registration_request
+from core.db import BORROW, RETURN, RentalError, parse_time
+from ui.gui_parts import (BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, WHITE,
                        YELLOW_TAG, Screen, disable_button, enable_main_button, format_date_time, format_minutes,
                        make_font, make_label, make_line, make_main_button, make_sub_button, make_tag,
                        show_as_selected)
