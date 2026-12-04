@@ -86,22 +86,23 @@ class TextKeys(customtkinter.CTkFrame):
 
 
 class KeyboardPanel(customtkinter.CTkFrame):
-    # 今の画面の上に、画面いっぱいに重ねて出す(画面が変わると一緒に消える)
+    # 今の画面の上に、画面いっぱいに重ねて出す(画面の子どもなので、画面が変わると一緒に消える)
     #   上の行: 何を入れるか / 入れた文字 / キャンセル / 決定
     #   下    : キー
-    def __init__(self, screen, title, value, on_done, mode="text", max_length=None):
+    # キーはボタンが 40 個以上あり、作るのに時間がかかる(ラズパイだと 1 秒近く)。
+    # なので 1 つの画面で 1 回だけ作って、使い回す(get_panel)。閉じるときは消さずに隠すだけ
+    def __init__(self, screen, mode):
         super().__init__(screen, fg_color=WHITE, corner_radius=0)
-        self.value = value
-        self.on_done = on_done
-        self.max_length = max_length
-        self.place(x=0, y=0, relwidth=1, relheight=1)
-        self.lift()
+        self.value = ""
+        self.on_done = None
+        self.max_length = None
 
         top = customtkinter.CTkFrame(self, fg_color="transparent")
         top.pack(fill="x", padx=16, pady=(8, 6))
-        make_label(top, title, 17, True).pack(side="left", padx=(0, 10))
+        self.title_label = make_label(top, "", 17, True)
+        self.title_label.pack(side="left", padx=(0, 10))
         make_main_button(top, "決定", self.done, width=110).pack(side="right")
-        make_sub_button(top, "キャンセル", self.destroy, width=130).pack(side="right", padx=8)
+        make_sub_button(top, "キャンセル", self.close, width=130).pack(side="right", padx=8)
 
         self.value_label = customtkinter.CTkLabel(top, text="", height=KEY_HEIGHT, corner_radius=8, fg_color=WHITE,
                                                   text_color=TEXT_COLOR, font=make_font(22, True), anchor="w")
@@ -111,7 +112,18 @@ class KeyboardPanel(customtkinter.CTkFrame):
             NumberPad(self, self.press).pack(pady=(16, 0))
         else:
             TextKeys(self, self.press).pack()
+
+    def open(self, title, value, on_done, max_length=None):
+        self.title_label.configure(text=title)
+        self.value = value
+        self.on_done = on_done
+        self.max_length = max_length
         self.show_value()
+        self.place(x=0, y=0, relwidth=1, relheight=1)
+        self.lift()
+
+    def close(self):
+        self.place_forget()
 
     def press(self, key):
         if key == DELETE_ONE:
@@ -128,8 +140,17 @@ class KeyboardPanel(customtkinter.CTkFrame):
 
     def done(self):
         value = self.value.strip()
-        self.destroy()
+        self.close()
         self.on_done(value)
+
+
+def get_panel(screen, mode):
+    # この画面のキーボードを返す。まだなければ作る(画面ごと・種類ごとに 1 つ)
+    if not hasattr(screen, "keyboard_panels"):
+        screen.keyboard_panels = {}
+    if mode not in screen.keyboard_panels:
+        screen.keyboard_panels[mode] = KeyboardPanel(screen, mode)
+    return screen.keyboard_panels[mode]
 
 
 class TextField(customtkinter.CTkButton):
@@ -148,6 +169,12 @@ class TextField(customtkinter.CTkButton):
         self.max_length = max_length
         self.on_done = on_done
         self.set(value)
+        # 画面が出たあと、手が空いたときにキーボードを先に作っておく(押したときにすぐ出るように)
+        screen.after(300, lambda: self.prepare_keyboard())
+
+    def prepare_keyboard(self):
+        if self.screen.winfo_exists():
+            get_panel(self.screen, self.mode)
 
     def get(self):
         return self.value
@@ -160,7 +187,7 @@ class TextField(customtkinter.CTkButton):
             self.configure(text=f" {value}", text_color=TEXT_COLOR)
 
     def open_keyboard(self):
-        KeyboardPanel(self.screen, self.title, self.value, self.keyboard_done, self.mode, self.max_length)
+        get_panel(self.screen, self.mode).open(self.title, self.value, self.keyboard_done, self.max_length)
 
     def keyboard_done(self, value):
         self.set(value)

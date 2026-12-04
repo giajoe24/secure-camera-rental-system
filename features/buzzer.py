@@ -6,9 +6,14 @@
 #   閉め忘れの警告   ピッピッ(2 回)
 #   期限切れ         BUZZER_OVERDUE_EVERY_SECONDS 秒ごとに ピッピッ
 #   不正な開放       ロックが閉まるまで ピー・ピー と鳴り続ける
-# 鳴らす・止めるは app.after で予約する(sleep しないので、鳴っている間も画面は止まらない)
+# ピッ・ピッピッ は別のスレッドで鳴らす(画面の処理と関係なく、決めた長さで鳴る)。
+#   前は app.after で予約していたが、社員証を読んだすぐあとに重い画面(暗証番号など)を作ると、
+#   その間「ON」が後回しになり、「OFF」の時刻だけは来てしまうので、ほとんど鳴らなかった。
+# 鳴り続ける(不正な開放)は app.after で ON/OFF をくり返す。
 
 import logging
+import threading
+import time
 from datetime import datetime
 
 import config
@@ -16,8 +21,8 @@ from core.db import parse_time
 
 log = logging.getLogger(__name__)
 
-BEEP_MS = 250          # ピッ 1 回の長さ(短すぎると気づかないので 0.25 秒)
-BEEP_GAP_MS = 400      # ピッピッ の間隔(鳴り始めから次の鳴り始めまで)
+BEEP_MS = 500          # ピッ 1 回の長さ(0.25 秒では短くて気づきにくかったので 0.5 秒)
+BEEP_GAP_MS = 700      # ピッピッ の間隔(鳴り始めから次の鳴り始めまで)
 
 # 音量。圧電ブザーは PWM の ON の割合(デューティー比)が 50% のとき一番大きく、減らすと小さくなる。
 # 50% より大きくしても大きくはならない(ON と OFF の差が一番大きいのが 50%)
@@ -51,12 +56,19 @@ class GpioBuzzer:
 
 
 def beep(app, times=1):
-    # ピッ を times 回
+    # ピッ を times 回。別のスレッドで鳴らすので、すぐ戻る(画面は止まらない)
     if app.buzzer is None:
         return
+    threading.Thread(target=play_beeps, args=(app.buzzer, times), daemon=True).start()
+
+
+def play_beeps(buzzer_device, times):
     for i in range(times):
-        app.after(i * BEEP_GAP_MS, app.buzzer.on)
-        app.after(i * BEEP_GAP_MS + BEEP_MS, app.buzzer.off)
+        if i > 0:
+            time.sleep((BEEP_GAP_MS - BEEP_MS) / 1000)
+        buzzer_device.on()
+        time.sleep(BEEP_MS / 1000)
+        buzzer_device.off()
 
 
 def card_read(app):

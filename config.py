@@ -68,7 +68,7 @@ USE_BUZZER = True            # ブザー(buzzer.py)。他励式の圧電ブザ�
 BUZZER_GPIO_PIN = 17         # GPIO17 → 1kΩ → ブザー → GND
 BUZZER_HZ = 4000             # 鳴らす高さ。ブザーの共振周波数にすると一番大きい(check_buzzer.py で聞き比べる)
 BUZZER_VOLUME = "大"         # 大 / 中 / 小。PWM の ON の割合(デューティー比)で変える
-# PC に記録を渡す(lan_share.py)。LAN ケーブルで PC と直接つなぐ
+# PC に記録を渡す(lan_share.py)。ラズパイと同じネットワーク内の PC から受け取る
 # ラズパイの有線 LAN は 192.168.1.100 に固定してある(PC から SSH しているのと同じアドレス)
 LAN_ADDRESS = "192.168.1.100"
 LAN_SHARE_PORT = 8000

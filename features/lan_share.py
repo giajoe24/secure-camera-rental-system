@@ -1,5 +1,5 @@
-# 追加機能: PC に記録を渡す(有線 LAN)
-# 社内の決まりで無線のアクセスポイントにはできないので、LAN ケーブルでラズパイと PC を直接つなぐ。
+# 追加機能: PC に記録を渡す
+# 社内の決まりで無線のアクセスポイントにはできないので、ラズパイと同じネットワーク内の PC から受け取る。
 # 管理画面の「PC に渡す」を押している間(SHARE_MINUTES 分)だけ、ラズパイが小さな Web ページを出す。
 # PC のブラウザで http://<ラズパイのアドレス>:<ポート> を開き、画面に出た 4 桁の番号を入れると、
 # exports/ の Excel・CSV をダウンロードできる。
@@ -145,7 +145,7 @@ class LanShareScreen(Screen):
         admin_log.record(app, "PC に渡すページを出した")
 
         address = f"http://{config.LAN_ADDRESS}:{config.LAN_SHARE_PORT}"
-        make_label(self.content_area, "LAN ケーブルでつないだ PC のブラウザで、次を開いてください", 17).pack(anchor="w")
+        make_label(self.content_area, "同じネットワーク内の PC のブラウザで、次を開いてください", 17).pack(anchor="w")
         make_label(self.content_area, address, 26, True, BLUE).pack(anchor="w", pady=(6, 14))
         make_label(self.content_area, "番号を聞かれたら、次の 4 桁を入れてください", 17).pack(anchor="w")
         make_label(self.content_area, " ".join(code), 40, True).pack(anchor="w", pady=(4, 10))
