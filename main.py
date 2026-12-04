@@ -17,6 +17,7 @@ from features import admin_pin
 from features import admin_screen
 from features import backup
 from features import buzzer
+from features import buzzer_volume
 from features import events
 from features import registration_request
 from features import storage_check
@@ -46,6 +47,8 @@ def prepare_database():
     registration_request.create_table(database)
     events.create_events_table(database)
     user_info.add_columns(database)
+    buzzer_volume.create_table(database)
+    buzzer_volume.load(database)   # 管理画面で選んだブザーの音量
 
     # 前回、解錠したまま止まっていたら取り消しにしておく
     unfinished = database.close_unfinished()

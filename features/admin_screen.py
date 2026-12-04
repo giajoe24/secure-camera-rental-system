@@ -15,6 +15,7 @@ import customtkinter
 from features import admin_fix
 from features import admin_log
 from features import admin_pin
+from features import buzzer_volume
 from features import lan_share
 from features import registration_request
 import config
@@ -167,8 +168,8 @@ class AdminMenuScreen(AdminScreen):
 
         buttons = customtkinter.CTkFrame(self.content_area, fg_color="transparent")
         buttons.pack(fill="both", expand=True)
-        buttons.grid_columnconfigure((0, 1, 2, 3), weight=1, uniform="a")
-        buttons.grid_rowconfigure((0, 1), weight=1, uniform="b")
+        buttons.grid_columnconfigure((0, 1, 2), weight=1, uniform="a")
+        buttons.grid_rowconfigure((0, 1, 2), weight=1, uniform="b")
 
         # 申請が待っていたら、ボタンに件数を出す
         waiting = registration_request.count_waiting(app.database)
@@ -176,7 +177,7 @@ class AdminMenuScreen(AdminScreen):
         if waiting > 0:
             request_text = f"登録の申請\n({waiting} 件待ち)"
 
-        # 上の段:利用者のこと、下の段:記録と状態
+        # 上の段:利用者のこと、まん中:貸出と記録、下の段:記録の持ち出しと設定
         menu = [
             ("利用者の登録", lambda: scan_new_card(app)),
             ("利用者の一覧", lambda: app.show(UserListScreen)),
@@ -186,11 +187,12 @@ class AdminMenuScreen(AdminScreen):
             ("できごとの記録", lambda: app.show(EventsScreen)),
             ("管理の記録", lambda: app.show(AdminLogScreen)),
             ("PC に渡す", lambda: app.show(lan_share.LanShareScreen, back=back_to_menu)),
+            ("ブザーの音量", lambda: app.show(buzzer_volume.VolumeScreen, back=back_to_menu)),
         ]
         for i, (text, command) in enumerate(menu):
             button = make_sub_button(buttons, text, command)
             button.configure(font=make_font(19, True))
-            button.grid(row=i // 4, column=i % 4, sticky="nsew", padx=5, pady=5)
+            button.grid(row=i // 3, column=i % 3, sticky="nsew", padx=5, pady=5)
 
 
     def press_quit(self):

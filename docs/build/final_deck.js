@@ -115,7 +115,7 @@ s.addNotes("（約50秒）ご依頼の主な内容はこの6つです。作っ�
 pres.addSection({ title: "結果" });
 s = pres.addSlide({ masterName: "CONTENT", sectionTitle: "結果" });
 s.addText("結果：必須の23項目をすべて実現", { placeholder: "title" });
-[["23 / 23", "必須の機能（MUST）"], ["22", "追加の機能（WANT）"], ["13", "中間報告でいただいた\nご指摘への対応"]].forEach((st, i) => {
+[["23 / 23", "必須の機能（MUST）"], ["23", "追加の機能（WANT）"], ["13", "中間報告でいただいた\nご指摘への対応"]].forEach((st, i) => {
   const x = 0.5 + i * 3.1;
   card(s, x, 1.3, 2.75, 1.9);
   txt(s, st[0], { x, y: 1.4, w: 2.75, h: 0.95, fontSize: 40, bold: true, color: C.accent1, align: "center", valign: "middle" });
@@ -125,7 +125,7 @@ txt(s, [
   { text: "追加の例：", options: { bold: true, color: C.text2 } },
   { text: "延長／期限切れの表示とブザー／利用登録の申請／管理者の暗証番号／履歴の絞り込みと Excel 保存／PC に記録を渡す／こじ開けの検知", options: {} },
 ], { x: 0.5, y: 3.5, w: 9.0, h: 0.9, fontSize: 13 });
-s.addNotes("（約40秒）お客様と決めた必須の23項目はすべて実現しました。そのうえで追加の機能を22個作り、中間報告でいただいた13個のご指摘にも対応しました。");
+s.addNotes("（約40秒）お客様と決めた必須の23項目はすべて実現しました。そのうえで追加の機能を23個作り、中間報告でいただいた13個のご指摘にも対応しました。");
 
 // 5. 工夫したこと
 pres.addSection({ title: "工夫と苦労" });
