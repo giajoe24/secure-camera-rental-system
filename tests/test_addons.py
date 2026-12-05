@@ -369,6 +369,23 @@ class AddonTest(unittest.TestCase):
         self.assertEqual(describe("MORI", None), "MORI さん")
         self.assertEqual(describe("", 1), "今日の貸出")
         self.assertEqual(describe("MORI", 7), "MORI さん・7日以内の貸出")
+        self.assertEqual(describe(["A", "B"], None), "A さん・B さん")
+        self.assertEqual(describe(["A", "B", "C", "D"], None), "A さん・B さん ほか 2 人")
+
+    def test_search_several_people(self):
+        # 何人か選んだら、その人たちが借りた・返した記録だけ
+        self.database.add_user("1000003", "Yamada Taro", "CCCC")
+        yamada = self.database.find_user_by_card("CCCC")
+        self.borrow(self.mori, 30, now=NOW - timedelta(days=3))
+        self.give_back(self.mori, NOW - timedelta(days=3))
+        self.borrow(yamada, 30, now=NOW - timedelta(days=2))
+        self.give_back(yamada, NOW - timedelta(days=2))
+        self.borrow(self.admin, 30, now=NOW)
+        rentals = self.database.list_rentals()
+        search = admin_screen.search_rentals
+        self.assertEqual(len(search(rentals, "", None, NOW, ["1000002", "1000003"])), 2)
+        self.assertEqual(len(search(rentals, "", None, NOW, ["1000003"])), 1)
+        self.assertEqual(len(search(rentals, "", None, NOW, [])), 3)   # 空なら全員
 
     def test_export_found_saves_only_found_rentals(self):
         from openpyxl import load_workbook

@@ -25,7 +25,7 @@ from features import overdue_record
 from features import user_info
 from core.db import EMPLOYEE_NUMBER_DIGITS, RentalError, check_employee_number, normalize_card_id, parse_time
 from ui.gui_parts import (BLUE, BLUE_TAG, ERROR_TEXT_COLOR, GREEN_TAG, RED_TAG, SUB_TEXT_COLOR, TEXT_COLOR, WHITE, YELLOW_TAG,
-                       Screen, disable_button, enable_drag_scroll, format_date_time, make_font, make_label, make_line,
+                       Screen, disable_button, enable_drag_scroll, format_date_time, make_font, make_label, make_line, make_main_button,
                        make_sub_button, make_tag, show_as_selected)
 from ui.keyboard import TextField
 
@@ -568,10 +568,11 @@ class EditUserScreen(AdminScreen):
 PERIODS = [("今日", 1), ("7日", 7), ("30日", 30), ("全部", None)]   # (ボタンの文字, 何日前から)
 
 
-def search_rentals(rentals, word, days, now):
+def search_rentals(rentals, word, days, now, numbers=None):
     # word: 名前か社員番号の一部(借りた人・返した人のどちらかに入っていればよい)。空なら絞らない
     #       大文字・小文字はちがっても見つける(ローマ字の氏名のため)
     # days: 貸出日時が今から何日以内か。None なら絞らない
+    # numbers: 選んだ人たちの社員番号のリスト。借りた人か返した人がこの中にいればよい。空か None なら絞らない
     word = word.lower()
     found = []
     for rental in rentals:
@@ -584,16 +585,29 @@ def search_rentals(rentals, word, days, now):
                      rental["returner_name"] or "", rental["returner_number"] or ""]
             if not any(word in name.lower() for name in names):
                 continue
+        if numbers:
+            if rental["borrower_number"] not in numbers and rental["returner_number"] not in numbers:
+                continue
         found.append(rental)
     return found
 
 
-def describe_condition(person_name, days):
+def describe_people(names):
+    # 選んだ人たちの名前を短い文にする。4 人以上は「A さん・B さん ほか 2 人」
+    texts = [f"{name} さん" for name in names]
+    if len(texts) <= 3:
+        return "・".join(texts)
+    return "・".join(texts[:2]) + f" ほか {len(texts) - 2} 人"
+
+
+def describe_condition(person_names, days):
     # 今の絞り込みを文にする。絞っていなければ None
-    # person_name: 選んだ人の名前(全員なら "")
+    # person_names: 選んだ人の名前のリスト(全員なら空)。1 人だけなら文字でもよい
+    if isinstance(person_names, str):
+        person_names = [person_names] if person_names != "" else []
     parts = []
-    if person_name != "":
-        parts.append(f"{person_name} さん")
+    if person_names:
+        parts.append(describe_people(person_names))
     for text, d in PERIODS:
         if d is not None and d == days:
             if d == 1:
@@ -607,34 +621,59 @@ def describe_condition(person_name, days):
 
 class PersonPicker(customtkinter.CTkFrame):
     # 「誰の記録を見るか」を、登録されている人のボタンから選ぶ(名前を打たなくてよい)
-    # 画面の上に重ねて出す(keyboard.py の KeyboardPanel と同じやり方)。on_choose(user) を呼ぶ。全員なら None
-    def __init__(self, screen, on_choose):
+    # 押すたびに 選ぶ/外す が切りかわるので、何人でも選べる。「決定」で on_choose(選んだ人のリスト) を呼ぶ
+    # 「全員」を押すと、選んだ人を全部外す(= 全員を見る)
+    # 画面の上に重ねて出す(keyboard.py の KeyboardPanel と同じやり方)
+    def __init__(self, screen, chosen, on_choose):
         super().__init__(screen, fg_color=WHITE, corner_radius=0)
         self.on_choose = on_choose
+        self.chosen_ids = [user["id"] for user in chosen]   # 今選んでいる人(開いたときは前に選んだ人)
         self.place(x=0, y=0, relwidth=1, relheight=1)
         self.lift()
 
         top = customtkinter.CTkFrame(self, fg_color="transparent")
         top.pack(fill="x", padx=16, pady=(10, 8))
-        make_label(top, "誰の記録を見ますか", 22, True).pack(side="left")
-        make_sub_button(top, "キャンセル", self.destroy, width=150).pack(side="right")
+        make_label(top, "誰の記録を見ますか(何人でも)", 20, True).pack(side="left")
+        make_main_button(top, "決定", self.done, width=110).pack(side="right")
+        make_sub_button(top, "キャンセル", self.destroy, width=140).pack(side="right", padx=8)
 
         grid = make_table(self, [], [], padding=12)
         grid.grid_columnconfigure((0, 1, 2), weight=1, uniform="a")
-        everyone = make_sub_button(grid, "全員", lambda: self.choose(None), height=56)
-        everyone.configure(font=make_font(19, True))
-        everyone.grid(row=0, column=0, sticky="ew", padx=4, pady=4)
-        users = [u for u in screen.app.database.list_users() if not u["card_id"].startswith("DELETED-")]
-        for i, user in enumerate(users, start=1):
+        self.everyone_button = make_sub_button(grid, "全員", self.choose_everyone, height=56)
+        self.everyone_button.configure(font=make_font(19, True))
+        self.everyone_button.grid(row=0, column=0, sticky="ew", padx=4, pady=4)
+        self.users = [u for u in screen.app.database.list_users() if not u["card_id"].startswith("DELETED-")]
+        self.user_buttons = {}
+        for i, user in enumerate(self.users, start=1):
             button = make_sub_button(grid, f"{user['name']}\n{user['employee_number']}",
-                                     lambda u=user: self.choose(u), height=64)
+                                     lambda u=user: self.toggle(u), height=64)
             button.configure(font=make_font(16))
             button.grid(row=i // 3, column=i % 3, sticky="ew", padx=4, pady=4)
+            self.user_buttons[user["id"]] = button
         enable_drag_scroll(grid)
+        self.show_chosen()
 
-    def choose(self, user):
+    def show_chosen(self):
+        # 選んでいる人のボタンを青枠に。だれも選んでいなければ「全員」を青枠に
+        for user_id, button in self.user_buttons.items():
+            show_as_selected(button, user_id in self.chosen_ids)
+        show_as_selected(self.everyone_button, not self.chosen_ids)
+
+    def toggle(self, user):
+        if user["id"] in self.chosen_ids:
+            self.chosen_ids.remove(user["id"])
+        else:
+            self.chosen_ids.append(user["id"])
+        self.show_chosen()
+
+    def choose_everyone(self):
+        self.chosen_ids = []
+        self.show_chosen()
+
+    def done(self):
+        chosen = [user for user in self.users if user["id"] in self.chosen_ids]
         self.destroy()
-        self.on_choose(user)
+        self.on_choose(chosen)
 
 
 class HistoryScreen(AdminScreen):
@@ -648,7 +687,7 @@ class HistoryScreen(AdminScreen):
         self.save_button = self.add_right_button("保存", self.save_files)
         self.save_button.configure(width=240)
         self.found = []
-        self.person = None   # 選んでいる人(None = 全員)
+        self.people = []     # 選んでいる人のリスト(空 = 全員)
         self.days = None     # 選んでいる期間(None = 全部)
 
         title_row = customtkinter.CTkFrame(self.content_area, fg_color="transparent")
@@ -677,16 +716,14 @@ class HistoryScreen(AdminScreen):
         self.table_area.pack(fill="both", expand=True)
         self.choose_period(None)
 
-    def person_name(self):
-        if self.person is None:
-            return ""
-        return self.person["name"]
+    def person_names(self):
+        return [user["name"] for user in self.people]
 
     def open_picker(self):
-        PersonPicker(self, self.choose_person)
+        PersonPicker(self, self.people, self.choose_people)
 
-    def choose_person(self, user):
-        self.person = user
+    def choose_people(self, users):
+        self.people = users
         self.show_rentals()
 
     def choose_period(self, days):
@@ -697,7 +734,7 @@ class HistoryScreen(AdminScreen):
         self.show_rentals()
 
     def clear_condition(self):
-        self.person = None
+        self.people = []
         self.choose_period(None)
 
     def show_rentals(self):
@@ -706,19 +743,19 @@ class HistoryScreen(AdminScreen):
             widget.destroy()
 
         # 人のボタン:選んでいる人を出す(選んでいたら青枠)
-        if self.person is None:
+        if not self.people:
             self.person_button.configure(text="人:全員 ▼")
-            show_as_selected(self.person_button, False)
+        elif len(self.people) == 1:
+            self.person_button.configure(text=f"人:{self.people[0]['name']} ▼")
         else:
-            self.person_button.configure(text=f"人:{self.person['name']} ▼")
-            show_as_selected(self.person_button, True)
+            self.person_button.configure(text=f"人:{self.people[0]['name']} ほか{len(self.people) - 1}人 ▼")
+        show_as_selected(self.person_button, bool(self.people))
 
-        word = ""
-        if self.person is not None:
-            word = self.person["employee_number"]   # 社員番号は 7 桁で人ごとにちがうので、これで探す
-        self.found = search_rentals(self.app.database.list_rentals(), word, self.days, datetime.now())
+        # 社員番号は 7 桁で人ごとにちがうので、これで探す
+        numbers = [user["employee_number"] for user in self.people]
+        self.found = search_rentals(self.app.database.list_rentals(), "", self.days, datetime.now(), numbers)
 
-        condition = describe_condition(self.person_name(), self.days)
+        condition = describe_condition(self.person_names(), self.days)
         if condition is None:
             self.count_label.configure(text=f"全部で {len(self.found)} 件", text_color=TEXT_COLOR)
             self.save_button.configure(text="全部を保存")
@@ -761,7 +798,7 @@ class HistoryScreen(AdminScreen):
 
     def save_files(self):
         # 絞り込んでいなければ全部、絞り込んでいれば当てはまる分だけを、Excel と CSV で exports/ に保存する
-        condition = describe_condition(self.person_name(), self.days)
+        condition = describe_condition(self.person_names(), self.days)
         try:
             if condition is None:
                 excel_path = export.export_to_excel(self.app.database, config.EXPORT_DIR)
