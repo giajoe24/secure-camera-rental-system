@@ -1,0 +1,126 @@
+自分で直す 01:ブザーの鳴らし方を変える
+==========================================
+
+やりたいこと
+  (1) こじ開け(不正な開放)のブザーは、音量の設定に関係なく、いつも「大」で鳴らす
+  (2) 社員証をタッチしたときの「ピッ」はやめる。おかしいとき(未登録・利用停止・読み取り失敗)だけ「ピッピッ」と鳴らす
+
+直すファイル
+  features/buzzer.py
+  tools/pc_test.py
+  ui/screens.py
+  config.py(最後の片付け)
+
+※ 行番号は目安。ずれていたら、書いてある文字で探す(VS Code なら Ctrl+F)
+
+
+------------------------------------------
+(1) こじ開けのブザーを、いつも「大」で鳴らす
+------------------------------------------
+
+■ 今の仕組み
+  ブザーを鳴らす処理は、全部 GpioBuzzer の on() を通る(features/buzzer.py の 44 行目あたり)。
+  ここで config.BUZZER_VOLUME(大・中・小)を見て音量を決めている。
+
+      def on(self):
+          if self.device is not None:
+              self.device.value = VOLUME_DUTY.get(config.BUZZER_VOLUME, 0.5)
+
+■ 直し方
+  手順 1. on() に「大きく鳴らすか」を受け取る引数 loud を足す(features/buzzer.py)
+
+      def on(self, loud=False):
+          if self.device is not None:
+              if loud:
+                  self.device.value = VOLUME_DUTY["大"]   # 設定に関係なく大きく
+              else:
+                  self.device.value = VOLUME_DUTY.get(config.BUZZER_VOLUME, 0.5)
+
+      ※ loud=False は「何も渡さなければ False」という意味。
+        なので、今 on() を呼んでいるほかの場所は、直さなくてもそのまま動く。
+
+  手順 2. こじ開けで鳴らしている alarm_step()(同じファイルの 90 行目あたり)で
+
+          app.buzzer.on()
+      を
+          app.buzzer.on(loud=True)
+      に変える。
+
+  手順 3. 【忘れやすい】PC で試すときの偽物のブザー(tools/pc_test.py の 62 行目あたり、class PcBuzzer)も
+
+          def on(self):
+      を
+          def on(self, loud=False):
+      に変える。
+      変えないと、PC で試したときに「on() got an unexpected keyword argument 'loud'」というエラーになる。
+
+■ 考えてみること
+  - なぜ on() に引数を足すやり方にしたのか?(alarm_step の中で device.value を直接いじらないのはなぜ?)
+  - 閉め忘れ・期限切れの音は、なぜ設定の音量のままでよいのか?
+
+
+------------------------------------------
+(2) タッチ音は、おかしいときだけ鳴らす
+------------------------------------------
+
+■ 今の仕組み
+  ui/screens.py の 169〜171 行目あたり(ScanScreen)で、社員証が読めたら必ず ピッ と鳴らしている。
+
+          # 追加機能: 読めたら ピッ
+          if config.USE_BUZZER:
+              buzzer.card_read(self.app)
+
+■ 直し方
+  手順 1. 上の 3 行を消す。これで、普通にタッチしたときは鳴らなくなる。
+
+  手順 2. 同じファイルの show_error()(177 行目あたり)の先頭に、次の 2 行を足す。
+
+          if config.USE_BUZZER:
+              buzzer.beep(self.app, 2)
+
+      この画面で起きたエラー(利用停止中・読み取りの失敗・「いまは借りられません」など)は
+      全部 show_error() を通るので、ここ 1 か所に足せば全部で ピッピッ と鳴る。
+
+  手順 3. 未登録の社員証だけは show_error() を通らず、self.app.show_error(...) を直接呼んでいる
+      (190 行目あたり、if user is None: の中)。
+      ここにも同じ 2 行を足す(events.add_event(...) の下あたり)。
+
+■ 考えてみること
+  - 管理者画面に行くときの社員証(admin_card_read)で、管理者でない人がかざしたら鳴る? 鳴らない? なぜ?
+    (ヒント:use_card() の try の中で on_card を呼んでいる)
+
+
+------------------------------------------
+確かめ方
+------------------------------------------
+  1. テスト:  python -m unittest
+     → 最後に OK と出ればよい
+
+  2. PC で動かす:  python -m tools.dev
+     - 登録済みの社員証をタッチ        → 鳴らない
+     - 未登録の社員証をタッチ          → ピッピッ
+     - 「こじ開け」(ロックを勝手に開ける) → 鳴り続ける
+     ※ PC ではブザーの音は出ない。テスト用ウィンドウのブザーの表示で確かめる
+
+  3. 実機:  python -m tools.dev --hardware
+     - 管理メニュー「ブザーの音量」を「小」にしてから、こじ開けを試す → 大きい音で鳴ればよい
+
+
+------------------------------------------
+最後の片付け
+------------------------------------------
+  - 使わなくなったもの
+      features/buzzer.py の card_read() 関数
+      config.py の BUZZER_ON_CARD
+    → 消すか、残すなら今の動きに合わせてコメントを直す
+       (消すなら、ほかに使っている場所がないか検索してから)
+
+  - features/buzzer.py の一番上のコメント(どの場面で何回鳴るかの表)を、今の動きに直す
+
+  - pyflakes で使っていない import がないか見る:  python -m pyflakes features ui
+
+  - 直したら、コミットのメッセージに「何を・なぜ」変えたかを書く
+      例: 「こじ開けのブザーを常に大音量にし、タッチ音はエラーのときだけにする」
+
+
+詰まったら、エラーの文をそのまま貼って聞く。
