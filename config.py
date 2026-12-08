@@ -73,6 +73,5 @@ BUZZER_VOLUME = "大"         # 大 / 中 / 小。PWM の ON の割合(デュー
 LAN_ADDRESS = "192.168.1.100"
 LAN_SHARE_PORT = 8000
 
-BUZZER_ON_CARD = True        # 社員証を読んだら ピッ
 BUZZER_OVERDUE_EVERY_SECONDS = 60   # 期限切れのとき、何秒ごとに ピッピッ と鳴らすか
 

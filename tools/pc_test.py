@@ -59,7 +59,7 @@ class PcBuzzer:
     def __init__(self):
         self.sounding = False
 
-    def on(self):
+    def on(self, loud=False):
         self.sounding = True
 
     def off(self):

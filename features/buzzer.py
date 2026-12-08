@@ -2,10 +2,11 @@
 # 他励式の圧電ブザー。配線は GPIO17 → 1kΩ → ブザー → GND。
 # 他励式は電圧をかけるだけでは鳴らない。PWM(1 秒に BUZZER_HZ 回 ON/OFF する)で鳴らす。
 # 鳴らすとき
-#   社員証を読んだ   ピッ(1 回)                    BUZZER_ON_CARD
+#   社員証がおかしい ピッピッ(2 回)  未登録・利用停止・読み取り失敗など(普通にかざしたときは鳴らさない)
 #   閉め忘れの警告   ピッピッ(2 回)
 #   期限切れ         BUZZER_OVERDUE_EVERY_SECONDS 秒ごとに ピッピッ
-#   不正な開放       ロックが閉まるまで ピー・ピー と鳴り続ける
+#   不正な開放       ロックが閉まるまで ピー・ピー と鳴り続ける(音量の設定に関係なく、いつも「大」)
+# 普通の社員証では鳴らさないのは、鳴ったときに「何かおかしい」とすぐ気づけるようにするため。
 # ピッ・ピッピッ は別のスレッドで鳴らす(画面の処理と関係なく、決めた長さで鳴る)。
 #   前は app.after で予約していたが、社員証を読んだすぐあとに重い画面(暗証番号など)を作ると、
 #   その間「ON」が後回しになり、「OFF」の時刻だけは来てしまうので、ほとんど鳴らなかった。
@@ -41,9 +42,13 @@ class GpioBuzzer:
             # ブザーがなくても貸出・返却はできるので続ける
             log.exception("ブザー(GPIO%s)が使えません", pin)
 
-    def on(self):
+    def on(self, loud=False):
+        # loud=True のときは、音量の設定に関係なく「大」で鳴らす(不正な開放のとき)
         if self.device is not None:
-            self.device.value = VOLUME_DUTY.get(config.BUZZER_VOLUME, 0.5)
+            if loud:
+                self.device.value = VOLUME_DUTY["大"]
+            else:
+                self.device.value = VOLUME_DUTY.get(config.BUZZER_VOLUME, 0.5)
 
     def off(self):
         if self.device is not None:
@@ -71,12 +76,6 @@ def play_beeps(buzzer_device, times):
         buzzer_device.off()
 
 
-def card_read(app):
-    # 社員証が読めたとき(screens.py の ScanScreen から呼ぶ)
-    if config.BUZZER_ON_CARD:
-        beep(app, 1)
-
-
 # ---- 鳴り続ける(不正な開放) ----
 
 alarm_job = None   # 次の ON/OFF の予約。None なら鳴っていない
@@ -92,7 +91,7 @@ def start_alarm(app):
 def alarm_step(app, sound):
     global alarm_job
     if sound:
-        app.buzzer.on()
+        app.buzzer.on(loud=True)   # 異常を知らせる音なので、いつも大きく
         alarm_job = app.after(ALARM_ON_MS, lambda: alarm_step(app, False))
     else:
         app.buzzer.off()

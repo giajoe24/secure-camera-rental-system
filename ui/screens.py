@@ -166,9 +166,6 @@ class ScanScreen(Screen):
         if card_id is None:
             self.back()  # 時間切れ
         else:
-            # 追加機能: 読めたら ピッ
-            if config.USE_BUZZER:
-                buzzer.card_read(self.app)
             self.use_card(card_id)
 
     def scan_again(self):
@@ -176,6 +173,9 @@ class ScanScreen(Screen):
                       back=self.back if self.back != self.app.go_home else None, back_name=self.back_name)
 
     def show_error(self, error):
+        # 追加機能: 社員証がおかしいとき(利用停止・読み取り失敗など)は ピッピッ
+        if config.USE_BUZZER:
+            buzzer.beep(self.app, 2)
         # エラー画面の左のボタンも、この画面の戻り先にする
         self.app.show_error(error, retry=self.scan_again, retry_text="もう一度かざす",
                             back=self.back, back_text=f"{self.back_name}に戻る")
@@ -190,6 +190,9 @@ class ScanScreen(Screen):
             if user is None:
                 log.info("未登録の社員証: %s", card_id)
                 events.add_event(self.app.database, events.UNKNOWN_CARD, f"カードID {card_id}")
+                # 追加機能: 未登録の社員証は ピッピッ(この分岐は show_error を通らないので、ここで鳴らす)
+                if config.USE_BUZZER:
+                    buzzer.beep(self.app, 2)
                 # 追加機能: その場で利用登録を申請できる
                 error = RentalError("登録されていない社員証です", "使うには、利用登録を申請してください。")
                 self.app.show_error(error, retry=lambda: self.app.show(registration_request.RequestScreen,
